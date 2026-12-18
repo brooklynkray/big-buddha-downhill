@@ -1,4 +1,5 @@
-// Keyboard + gamepad input, merged into one control state.
+// Keyboard + gamepad + on-screen touch input, merged into one control state.
+import { touch } from './touch';
 export interface Controls { steer: number; pedal: number; brake: number; tuck: boolean; bump: boolean; pause: boolean; restart: boolean; confirm: boolean }
 
 const keys = new Set<string>();
@@ -39,6 +40,12 @@ export function readControls(): Controls {
     confirm = confirm || edge(0);
     padPrev = b;
   }
+  if (touch.left || touch.right) steer = (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
+  if (touch.pedal) pedal = 1;
+  if (touch.brake) brake = 1;
+  tuck = tuck || touch.tuck;
+  bump = bump || touch.bump; touch.bump = false;
+  pause = pause || touch.pause; touch.pause = false;
   pressed.clear();
   return { steer, pedal, brake, tuck, bump, pause, restart, confirm };
 }

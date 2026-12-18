@@ -11,6 +11,7 @@ import { Sfx } from './audio/sfx';
 import { Obstacles, RIVALS, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
 import { Overlay, resultsTable } from './game/menu';
 import { BUDDHA_PLATFORM } from './world/landmarks';
+import { setupTouch, showTouchPad, isTouchDevice } from './game/touch';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -22,7 +23,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // ---- settings (remembered)
 const settings = {
-  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? 'high')) as 'high' | 'low',
+  // tablets and phones start on Low; anyone can switch in the menu
+  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? (isTouchDevice() ? 'low' : 'high'))) as 'high' | 'low',
   rivals: localStorage.getItem('bbd-rivals') !== '0',
   track: Number(localStorage.getItem('bbd-track') ?? 0),
   music: localStorage.getItem('bbd-muted') !== '1',
@@ -81,6 +83,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') { audio.music.next(); settings.track = audio.music.index; saveSettings(); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
 });
 addEventListener('pointerdown', startAudio);
+// iOS only lets audio start from touchend/click, so unlock (or resume) there too
+for (const ev of ['touchend', 'click']) addEventListener(ev, () => { startAudio(); if (audio?.ctx.state === 'suspended') void audio.ctx.resume(); });
+setupTouch();
 const TRACKS = ['Chalong Sunset · Afro house', 'Nakkerd Hill · UK drill'];
 
 function placeAt(r: Rider, s: number, lateral = 0) {
@@ -120,7 +125,7 @@ function titleMenu() {
     { label: 'Ride', ok: () => newRace() },
     { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops, tablets)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
   ], `<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
@@ -147,7 +152,7 @@ function controlsScreen() {
   overlay.show('CONTROLS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.8">
     Steer <b>A D / ← →</b> · left stick<br>Pedal <b>W / ↑</b> · RT or Ⓐ &nbsp; Brake <b>S / ↓</b> · LT or Ⓑ<br>
     Tuck <b>Shift</b> · bumpers &nbsp; Barge <b>Space</b> · Ⓧ<br>Restart <b>R</b> · Back &nbsp; Pause <b>Esc</b> · Start<br>
-    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
+    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br>Phone / iPad: ◀ ▶ on the left, PEDAL BRAKE TUCK BARGE on the right, ❚❚ to pause<br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
 }
 function pauseMenu() {
   phase = 'paused';
@@ -155,7 +160,7 @@ function pauseMenu() {
     { label: 'Carry on', ok: () => { overlay.hide(); phase = 'race'; } },
     { label: 'Restart', ok: () => newRace() },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops, tablets)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Quit to title', ok: () => titleMenu() },
   ]);
 }
@@ -278,6 +283,7 @@ function frame(now: number) {
   else chase.update(dt, player.bike, (x, z) => groundHeight(data, x, z));
   world.update(dt, camera, fly.enabled || phase === 'menu' ? camera.position : player.bike.pos);
 
+  showTouchPad(phase === 'countdown' || phase === 'race' || (phase === 'finished' && !overlay.open));
   if (phase !== 'menu') {
     const order = [...riders].sort((a, b) => (a.finished ?? 1e9) - (b.finished ?? 1e9) || b.bike.s - a.bike.s);
     const place = order.indexOf(player) + 1;

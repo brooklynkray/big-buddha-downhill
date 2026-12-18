@@ -30,3 +30,43 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hud-place { position: absolute; top: 60px; left: 18px; font: italic 900 34px/1 'Trebuchet MS', sans-serif; color: #fff; }
 .hud-place small { font-size: 18px; color: #ffd400; }
 .ov-credit { font: 12px 'Trebuchet MS', sans-serif; opacity: .75; margin: -8px 0 12px; }
+
+/* ---- touch controls (phones / tablets) */
+body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#touchpad { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+#touchpad .tb { position: absolute; display: none; pointer-events: auto; align-items: center; justify-content: center;
+  font: italic 900 22px 'Trebuchet MS', sans-serif; color: #fff; text-shadow: 0 2px 0 #000;
+  background: rgba(0,0,0,.32); border: 3px solid rgba(255,255,255,.75); border-radius: 22px; touch-action: none; }
+#touchpad.riding .tb { display: flex; }
+#touchpad .tb.on { background: rgba(255,212,0,.75); color: #111; text-shadow: none; transform: scale(.96); }
+.tb-steer { width: 15vmin; height: 24vmin; bottom: calc(5vmin + env(safe-area-inset-bottom)); font-size: 8vmin !important; }
+.tb-left { left: calc(4vmin + env(safe-area-inset-left)); }
+.tb-right { left: calc(21vmin + env(safe-area-inset-left)); }
+.tb-pedal { width: 22vmin; height: 22vmin; right: calc(4vmin + env(safe-area-inset-right)); bottom: calc(5vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(40,160,70,.45) !important; }
+.tb-brake { width: 16vmin; height: 16vmin; right: calc(28vmin + env(safe-area-inset-right)); bottom: calc(5vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(200,40,40,.45) !important; }
+.tb-small { width: 15vmin; height: 9vmin; font-size: 16px !important; }
+.tb-tuck { right: calc(7vmin + env(safe-area-inset-right)); bottom: calc(30vmin + env(safe-area-inset-bottom)); }
+.tb-bump { right: calc(28.5vmin + env(safe-area-inset-right)); bottom: calc(24vmin + env(safe-area-inset-bottom)); }
+.tb-pause { width: 11vmin; height: 8vmin; left: 50%; margin-left: -5.5vmin; top: calc(2vmin + env(safe-area-inset-top)); font-size: 20px !important; }
+#touchpad .tb.on.tb-pedal, #touchpad .tb.on.tb-brake { background: rgba(255,212,0,.8) !important; }
+.tb-rotate { display: none; position: fixed; inset: 0; pointer-events: auto; background: rgba(0,0,0,.85); color: #ffd400;
+  font: italic 900 28px 'Trebuchet MS', sans-serif; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+@media (orientation: portrait) { body.touch .tb-rotate { display: flex; } }
+/* move HUD pieces out of the thumbs' way */
+body.touch .hud-br { right: auto; left: 50%; bottom: auto; top: calc(11vmin + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; }
+body.touch .hud-speed { font-size: 48px; }
+body.touch .hud-prog { left: 18px; right: 260px; top: 104px; bottom: auto; }
+body.touch .hud-toast { bottom: auto; top: 40%; }
+body.touch .ov { padding-left: calc(5vw + env(safe-area-inset-left)); }
+body.touch .ov-help { display: none; }
+@media (max-height: 500px) {
+  .ov-title { font-size: 34px; } .ov-sub { font-size: 14px; } .ov-item { font-size: 18px; padding: 2px 18px; }
+  .hud-time { font-size: 28px; } .hud-pos { font-size: 14px; } .hud-map { width: 150px; height: 75px; }
+  body.touch .hud-prog { top: 74px; right: 180px; }
+}
+
+.tb-pause i { display: block; width: 1.6vmin; height: 4vmin; background: #fff; margin: 0 .8vmin; box-shadow: 0 2px 0 #000; }
+body.touch .hud-br { left: auto; right: 18px; top: calc(140px + env(safe-area-inset-top)); transform: none; text-align: right; }
+body.touch .hud-prog { right: auto; width: 38vw; }
+@media (max-height: 500px) { body.touch .hud-br { top: 96px; } body.touch .hud-speed { font-size: 38px; } }
+#touchpad .tb-pedal, #touchpad .tb-brake { font-size: min(22px, 4.2vmin); }
