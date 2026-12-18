@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+data/raw/
+pipeline/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+shots/
+reference/raw/
