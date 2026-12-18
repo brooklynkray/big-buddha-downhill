@@ -145,7 +145,7 @@ export function aiControls(rd: Rider, route: Route, cuts: Shortcut[], leaderGap:
     let err = Math.atan2(target.x - b.pos.x, target.z - b.pos.z) - b.yaw;
     err = Math.atan2(Math.sin(err), Math.cos(err));
     const sp = b.speed;
-    return { steer: THREE.MathUtils.clamp(err * 2.8, -1, 1), pedal: sp < 9 ? 1 : 0, brake: sp > 13 ? 0.6 : 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
+    return { steer: THREE.MathUtils.clamp(-err * 2.8, -1, 1), pedal: sp < 9 ? 1 : 0, brake: sp > 13 ? 0.6 : 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
   }
   const c = drive(b, route, style);
   c.bump = st.aggression > 0.6 && Math.random() < 0.004;

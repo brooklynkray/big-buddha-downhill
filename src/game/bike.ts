@@ -66,14 +66,15 @@ export class Bike {
       // steering: tighter at low speed, still twitchy enough at 60 km/h
       const sp = Math.abs(vf);
       const turn = this.stats.turn / (1 + sp * 0.045) * (c.tuck ? 0.75 : 1);
-      this.yaw += c.steer * turn * dt * Math.min(1, sp / 2 + 0.2);
+      // +steer = right. Increasing yaw swings the heading from +z (south) towards +x (east), which is a LEFT turn, hence the minus.
+      this.yaw -= c.steer * turn * dt * Math.min(1, sp / 2 + 0.2);
       // lateral grip (less off-road, less when braking hard: a little drift)
       const grip = this.stats.grip * (1 - this.offRoad * 0.55) * (c.brake > 0.5 && sp > 10 ? 0.45 : 1);
       vl *= Math.exp(-grip * dt);
       // bumps off-road
       if (this.offRoad > 0.3 && sp > 3) vf *= 1 - 0.25 * dt * this.offRoad;
     } else {
-      this.yaw += c.steer * 0.8 * dt; // a little air steering
+      this.yaw -= c.steer * 0.8 * dt; // a little air steering
       vf -= (c.tuck ? this.stats.tuckDrag : this.stats.drag) * vf * Math.abs(vf) * dt;
     }
     vf = Math.min(vf, this.stats.topClamp);
@@ -120,7 +121,7 @@ export class Bike {
 
     // visuals
     const sp = this.speed;
-    const targetLean = this.onGround ? -c.steer * Math.min(0.55, sp * 0.03) : this.lean * 0.98;
+    const targetLean = this.onGround ? c.steer * Math.min(0.55, sp * 0.03) : this.lean * 0.98;
     this.lean += (targetLean - this.lean) * Math.min(1, dt * 8);
     const ahead = ground.height(this.pos.x + nf.x * 0.6, this.pos.z + nf.z * 0.6) - ground.height(this.pos.x - nf.x * 0.6, this.pos.z - nf.z * 0.6);
     const targetPitch = this.onGround ? -Math.atan2(ahead, 1.2) : Math.atan2(-this.vel.y, Math.max(1, sp)) * 0.5;

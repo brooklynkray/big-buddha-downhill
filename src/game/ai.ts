@@ -24,7 +24,7 @@ export function drive(b: Bike, route: Route, style: AiStyle, sideOffset = 0): Co
   const want = Math.atan2(target.x - b.pos.x, target.z - b.pos.z);
   let err = want - b.yaw;
   err = Math.atan2(Math.sin(err), Math.cos(err));
-  const steer = THREE.MathUtils.clamp(err * 2.6, -1, 1);
+  const steer = THREE.MathUtils.clamp(-err * 2.6, -1, 1); // err > 0 means turn left, which is negative steer
   // brake for the tightest bend in the next stretch
   let kmax = 0;
   for (let d = 5; d < 18 + sp * 2.2; d += 5) kmax = Math.max(kmax, Math.abs(curvature(route, b.s + d)));
