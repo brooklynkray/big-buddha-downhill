@@ -1,0 +1,52 @@
+// Riding sounds: wind rising with speed, tyre roar on tarmac / rumble off-road, freewheel ticks, landings, crashes.
+export class Sfx {
+  private wind: GainNode; private windF: BiquadFilterNode;
+  private tyre: GainNode; private tyreF: BiquadFilterNode;
+  private tickAcc = 0;
+  readonly out: GainNode;
+
+  constructor(readonly ctx: AudioContext, dest: AudioNode) {
+    this.out = ctx.createGain(); this.out.gain.value = 0.7; this.out.connect(dest);
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = buf.getChannelData(0); let b = 0;
+    for (let i = 0; i < d.length; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6; } // brown-ish noise
+    const mk = (type: BiquadFilterType, f: number) => {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(flt); flt.connect(g); g.connect(this.out); src.start();
+      return [g, flt] as const;
+    };
+    [this.wind, this.windF] = mk('bandpass', 600);
+    [this.tyre, this.tyreF] = mk('lowpass', 300);
+  }
+
+  update(dt: number, speed: number, onGround: boolean, offRoad: number, pedalling: boolean) {
+    const t = this.ctx.currentTime;
+    const v = Math.min(1, speed / 25);
+    this.wind.gain.setTargetAtTime(v * v * 0.5, t, 0.1);
+    this.windF.frequency.setTargetAtTime(400 + v * 1400, t, 0.1);
+    this.tyre.gain.setTargetAtTime(onGround ? v * (0.25 + offRoad * 0.5) : 0, t, 0.05);
+    this.tyreF.frequency.setTargetAtTime(onGround ? 180 + v * 500 + offRoad * 300 : 100, t, 0.05);
+    // freewheel ratchet ticks when coasting
+    if (!pedalling && speed > 1 && onGround) {
+      this.tickAcc += dt * (4 + speed * 2.2);
+      while (this.tickAcc > 1) { this.tickAcc -= 1; this.click(t + Math.random() * 0.01, 0.05); }
+    }
+  }
+
+  click(t: number, v: number) {
+    const o = this.ctx.createOscillator(); o.type = 'square'; o.frequency.value = 3200;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.02);
+  }
+
+  thump(v: number) {
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(Math.min(1, v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.3);
+  }
+
+  crash() { this.thump(1); for (let i = 0; i < 6; i++) this.click(this.ctx.currentTime + i * 0.03, 0.2); }
+}

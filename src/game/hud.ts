@@ -54,5 +54,12 @@ export class Hud {
   }
 
   show(text: string, sub = '') { this.banner.textContent = text; this.sub.textContent = sub; this.banner.style.opacity = text ? '1' : '0'; this.sub.style.opacity = sub ? '1' : '0'; }
+  private toastTimer = 0;
+  toast(text: string) {
+    let t = document.getElementById('h-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'h-toast'; t.className = 'hud-toast'; this.el.appendChild(t); }
+    t.textContent = text; t.style.opacity = '1';
+    clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => { t!.style.opacity = '0'; }, 3500);
+  }
   setVisible(v: boolean) { this.el.style.display = v ? '' : 'none'; }
 }

@@ -13,3 +13,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hud-banner { position: absolute; top: 34%; width: 100%; text-align: center; font: italic 900 92px/1 'Trebuchet MS', sans-serif; color: #ffd400; transition: opacity .2s; -webkit-text-stroke: 3px #000; }
 .hud-sub { position: absolute; top: calc(34% + 104px); width: 100%; text-align: center; font: italic 700 26px 'Trebuchet MS', sans-serif; transition: opacity .2s; }
 .dbg { position: fixed; bottom: 8px; left: 8px; color: #fff; font: 12px monospace; white-space: pre; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.hud-toast { position: absolute; bottom: 70px; width: 100%; text-align: center; font: italic 700 20px 'Trebuchet MS', sans-serif; color: #fff; transition: opacity .4s; opacity: 0; }

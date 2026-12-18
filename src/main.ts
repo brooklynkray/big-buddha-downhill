@@ -8,6 +8,8 @@ import { ChaseCam } from './game/chasecam';
 import { Hud, fmtTime } from './game/hud';
 import { buildRider, poseRider } from './models/rider';
 import { drive } from './game/ai';
+import { Music } from './audio/music';
+import { Sfx } from './audio/sfx';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -42,6 +44,27 @@ const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
 fly.enabled = params.has('fly');
 const hud = new Hud(route);
+
+// ---- audio: starts on the first key press or click (browser autoplay rules)
+let audio: { ctx: AudioContext; music: Music; sfx: Sfx } | null = null;
+const savedTrack = Number(localStorage.getItem('bbd-track') ?? 0);
+let muted = localStorage.getItem('bbd-muted') === '1';
+function startAudio() {
+  if (audio || params.has('shot')) return;
+  const ctx = new AudioContext();
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  audio = { ctx, music: new Music(ctx, master), sfx: new Sfx(ctx, master) };
+  audio.music.setVolume(muted ? 0 : 0.55);
+  audio.music.play(savedTrack);
+  hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}  ·  N next track  ·  M mute`);
+}
+addEventListener('keydown', (e) => {
+  startAudio();
+  if (!audio) return;
+  if (e.code === 'KeyM') { muted = !muted; localStorage.setItem('bbd-muted', muted ? '1' : '0'); audio.music.setVolume(muted ? 0 : 0.55); hud.toast(muted ? 'Music off' : 'Music on'); }
+  if (e.code === 'KeyN') { audio.music.next(); localStorage.setItem('bbd-track', String(audio.music.index)); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
+});
+addEventListener('pointerdown', startAudio);
 
 function placeAt(s: number, bike: Bike, lateral = 0) {
   const p = route.pointAt(s), t = route.tangentAt(s), r = route.rightAt(s);
@@ -117,6 +140,10 @@ function frame(now: number) {
     }
   }
 
+  if (audio) {
+    audio.sfx.update(dt, player.speed, player.onGround, player.offRoad, c.pedal > 0);
+    if (player.lastLanding > 4) { audio.sfx.thump(player.lastLanding / 12); player.lastLanding = 0; }
+  }
   poseRider(model, player.yaw, player.lean, player.pitch, player.wheelSpin, player.pedalPhase, c.tuck);
   model.root.position.copy(player.pos);
   if (viewCam) { camera.position.copy(viewCam.from); camera.lookAt(viewCam.to); camera.fov = 60; camera.updateProjectionMatrix(); }
