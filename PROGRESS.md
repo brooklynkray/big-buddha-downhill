@@ -39,6 +39,10 @@ Living handover file. A new session should read this first, then `git log --onel
 - `node tools/ride.mjs` runs solo, shortcut and rivals autopilot races (expect about 5:33, 5:23, field 5:25 to 5:35).
 - URL params: `?s=<metres>` start mid-route, `?shot` freeze, `?fly` fly camera, `?menu` title, `?view=` landmark camera, `?q=low`.
 
+## Feedback round 1 (Brooklyn played it, 2026-12-18)
+- Steering was inverted: fixed. Touch controls for iPad/phone: done (tools/touchtest.mjs). Trees looked European and the town weak:
+  reworked against Commons reference photos (see commit "Visual pass from reference photos"). `?cam=x,y,z,tx,ty,tz` frames comparison shots.
+
 ## Known issues / next steps
 - Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
 - Landmark buildings are lookalike blockouts placed at OSM positions; none has been checked against street-level photos yet.

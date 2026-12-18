@@ -37,3 +37,8 @@ each folder has an `index.json` with title, page, licence and author for every f
 - Two- and three-storey shophouses in cream or white render, big signboards, roller shutters.
 - Golden spirit houses on pillars by the road; terracotta and green metal roofs.
 - Bright tropical light, deep blue sky with cumulus.
+
+## Round 2 (2026-12-18): Chalong street (Panoramio CC BY 3.0), PhuketStreet.jpg and PhuketTukTuk.jpg (CC BY-SA 3.0, Martybugs), Tuk_Tuk_Stop_in_Phuket (CC BY 2.0, edwin.11), Rubber_tree_plantation.JPG (public domain)
+- Phuket tuk tuks are enclosed boxy vans, bright single colours, open window bays: game models changed to match.
+- Chalong main road: cream and pastel 2-3 storey buildings, concrete forecourts, tall signboards, palms, dense cables.
+- Rubber plantations: tall slim grey trunks in rows, sparse crowns high up. Spirit houses: gold, tiered.
