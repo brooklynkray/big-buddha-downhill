@@ -3,6 +3,7 @@ export interface TouchState { left: boolean; right: boolean; pedal: boolean; bra
 
 export const touch: TouchState = { left: false, right: false, pedal: false, brake: false, tuck: false, bump: false, pause: false };
 let enabled = false;
+let releaseAll = () => {};
 
 export const isTouchDevice = () =>
   new URLSearchParams(location.search).has('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
@@ -61,9 +62,17 @@ export function setupTouch() {
       refresh();
     }
   });
-  const end = (e: PointerEvent) => { fingers.delete(e.pointerId); refresh(); };
-  pad.addEventListener('pointerup', end);
-  pad.addEventListener('pointercancel', end);
+  // release on every way a finger can leave: lifted anywhere, cancelled, capture lost; and drop all on rotate or app switch
+  const end = (e: PointerEvent) => { if (fingers.delete(e.pointerId)) refresh(); };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, end as EventListener);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, end as EventListener, true);
+  const clearAll = () => { fingers.clear(); refresh(); };
+  addEventListener('touchend', (e) => { if (e.touches.length === 0) clearAll(); }, true);
+  addEventListener('touchcancel', clearAll, true);
+  addEventListener('blur', clearAll);
+  addEventListener('orientationchange', clearAll);
+  document.addEventListener('visibilitychange', clearAll);
+  releaseAll = clearAll;
   // stop iOS scrolling, zooming and the long-press menu
   for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu'])
     document.addEventListener(ev, (e) => { if ((e.target as HTMLElement).closest?.('#touchpad, canvas')) e.preventDefault(); }, { passive: false });
@@ -72,5 +81,5 @@ export function setupTouch() {
 /** Show the riding buttons only while riding (menus are tapped directly). */
 export function showTouchPad(riding: boolean) {
   const pad = document.getElementById('touchpad');
-  if (pad) pad.classList.toggle('riding', riding);
+  if (pad && pad.classList.contains('riding') !== riding) { pad.classList.toggle('riding', riding); releaseAll(); }
 }

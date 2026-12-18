@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
 import { FlyCam } from './core/flycam';
-import { readControls, readNav, type Controls } from './game/input';
+import { readControls, readNav, debugPads, type Controls } from './game/input';
+import { touch } from './game/touch';
 import { ChaseCam } from './game/chasecam';
 import { Hud, fmtTime } from './game/hud';
 import { drive } from './game/ai';
@@ -205,6 +206,8 @@ if (fly.enabled) {
   fly.lookAt(route.pointAt(startS + 80));
 }
 
+const dbg = params.has('debug') ? Object.assign(document.createElement('div'), { className: 'dbg' }) : null;
+if (dbg) document.body.appendChild(dbg);
 const FIXED = 1 / 120;
 const NONE: Controls = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
 let acc = 0, last = performance.now(), menuT = 0;
@@ -246,6 +249,7 @@ function frame(now: number) {
   camera.aspect = innerWidth / innerHeight;
   const c = readControls();
   const nav = readNav();
+  if (dbg) dbg.textContent = `steer ${c.steer.toFixed(2)} pedal ${c.pedal} brake ${c.brake}\ntouch ${JSON.stringify(touch)}\npads ${JSON.stringify(debugPads())}`;
   clock += dt;
 
   if (phase === 'menu' || phase === 'paused' || (phase === 'finished' && overlay.open)) {

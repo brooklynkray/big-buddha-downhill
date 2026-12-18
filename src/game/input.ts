@@ -14,6 +14,26 @@ addEventListener('blur', () => keys.clear());
 
 let padPrev: boolean[] = [];
 
+/**
+ * Only trust a gamepad once a person has used it: some phones (many Androids) report a built-in "gamepad"
+ * whose stick reads fully left all the time, which steered the bike on its own.
+ */
+const padBase = new Map<number, number[]>();
+const padLive = new Set<number>();
+export function activePad(): Gamepad | null {
+  for (const g of navigator.getGamepads?.() ?? []) {
+    if (!g || !g.connected) continue;
+    if (!padLive.has(g.index)) {
+      const base = padBase.get(g.index) ?? (padBase.set(g.index, g.axes.map((a) => a)), padBase.get(g.index)!);
+      const moved = g.axes.some((a, i) => Math.abs(a - (base[i] ?? 0)) > 0.35);
+      if (g.buttons.some((b) => b.pressed) || moved) padLive.add(g.index); else continue;
+    }
+    return g;
+  }
+  return null;
+}
+export function debugPads() { return (navigator.getGamepads?.() ?? []).filter(Boolean).map((g) => ({ id: g!.id, axes: g!.axes.map((a) => +a.toFixed(2)), live: padLive.has(g!.index) })); }
+
 export function readControls(): Controls {
   const k = (...c: string[]) => c.some((x) => keys.has(x));
   const p = (...c: string[]) => c.some((x) => pressed.has(x));
@@ -25,7 +45,7 @@ export function readControls(): Controls {
   let pause = p('Escape', 'KeyP');
   let restart = p('KeyR');
   let confirm = p('Enter', 'Space');
-  const pad = navigator.getGamepads?.().find((g) => g && g.connected);
+  const pad = activePad();
   if (pad) {
     const b = pad.buttons.map((x) => x.pressed);
     const edge = (i: number) => b[i] && !padPrev[i];
@@ -60,7 +80,7 @@ let navPrev: boolean[] = [];
 let stickHeld = false;
 export function readNav(): string[] {
   const out = navQ.splice(0);
-  const pad = navigator.getGamepads?.().find((g) => g && g.connected);
+  const pad = activePad();
   if (pad) {
     const b = pad.buttons.map((x) => x.pressed);
     const edge = (i: number) => b[i] && !navPrev[i];
