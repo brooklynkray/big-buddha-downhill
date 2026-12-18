@@ -50,7 +50,7 @@ Living handover file. A new session should read this first, then `git log --onel
 - Brown direction signs at 950/2450/3950/5520 m with true distances.
 - Web research: no source for a gate at the Chao Fa West turn-off; MMA GUY Cafe found online in Chalong (maybe inside Phuket Fight Club), not on the route in OSM, so not placed.
 - Controls: forward pedals then auto-tucks above 30 km/h; touch analog stick (up rides, down brakes).
-- Touch input uses plain touch events on iOS (pointer capture may leave the stick dead on iPhones, reported 2026-12-18); pointer events elsewhere. A thumb landing near the stick still grabs it. Touch ids can be negative on iPad Safari: never use -1 as "no finger" (it left the stick dead, fixed d7052c8).
+- Touch input uses plain touch events on iOS (pointer capture may leave the stick dead on iPhones, reported 2026-12-18); pointer events elsewhere. A thumb landing near the stick still grabs it. Touch ids can be negative in iOS Safari (iPhone and iPad): never use -1 as "no finger" (it left the stick dead, fixed d7052c8).
 
 ## Known issues / next steps
 - Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
