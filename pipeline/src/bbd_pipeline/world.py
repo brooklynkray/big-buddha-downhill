@@ -14,6 +14,7 @@ LANDMARK_RULES = [
     ("tiger", ("Tiger Park Big Buddha",), ("node", "way")),
     ("atv", ("ATV adventure", "ATV / Buggy to Big Buddha"), ("node",)),
     ("cafe", ("Million Chili Cafe", "Baan Phu Du Lay Cafe", "Nak-Kerd Seaview cafe"), ("node", "way")),
+    ("rabbit_cafe", ("Thai gallery and coffee bar",), ("node", "way")),
     ("seven_eleven", ("7-Eleven",), ("node", "way")),
     ("big_c", ("Mini Big C", "Mini BigC", "Big C Mini"), ("node", "way")),
 ]
