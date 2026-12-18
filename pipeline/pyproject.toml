@@ -1,0 +1,28 @@
+[project]
+name = "bbd-pipeline"
+version = "0.1.0"
+description = "Offline data pipeline for Big Buddha Downhill"
+authors = [
+    { name = "brooklyn kray", email = "181206429+brooklynkray@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib==3.11.2",
+    "networkx==3.7",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+    "pyproj==3.8.0",
+    "rasterio==1.5.2",
+    "requests==2.34.2",
+    "scipy==1.18.1",
+    "shapely==2.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
