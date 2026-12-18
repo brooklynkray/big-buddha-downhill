@@ -77,10 +77,47 @@ def find_start_finish(osm: dict, g: nx.Graph, pos: dict) -> tuple[int, int, dict
     return start, finish, {"parking_centre": (plat, plon)}
 
 
+FINISH_SHOP_NAMES = ("Mini Big C", "Big C Mini", "Mini BigC", "BigC mini")
+FINISH_SHOP_MAX_M = 800  # only accept a Big C this close to the junction
+
+
+def finish_on_main_road(osm: dict, g: nx.Graph, pos: dict, junction: int) -> int | None:
+    """Road node on Chao Fa West Road nearest the Big C closest to the junction."""
+    jl = pos[junction]
+    shops = []
+    for el in osm["elements"]:
+        t = el.get("tags", {})
+        if name_en(t) not in FINISH_SHOP_NAMES:
+            continue
+        if el["type"] == "node":
+            c = (el["lat"], el["lon"])
+        else:
+            gg = [p for p in el.get("geometry", []) if p]
+            c = (sum(p["lat"] for p in gg) / len(gg), sum(p["lon"] for p in gg) / len(gg))
+        d = haversine(*jl, *c)
+        if d < FINISH_SHOP_MAX_M:
+            shops.append((d, c, el["id"]))
+    if not shops:
+        return None
+    _, c, _ = min(shops)
+    main_nodes = set()
+    for el in osm["elements"]:
+        if el["type"] == "way" and name_en(el.get("tags", {})) == FINISH_ROAD:
+            main_nodes.update(n for n in el["nodes"] if n in g)
+    return min(main_nodes, key=lambda n: haversine(*c, *pos[n]))
+
+
 def build_route(osm: dict) -> dict:
     g, pos = road_graph(osm)
-    start, finish, info = find_start_finish(osm, g, pos)
-    path = nx.shortest_path(g, start, finish, weight="length")
+    start, junction, info = find_start_finish(osm, g, pos)
+    path = nx.shortest_path(g, start, junction, weight="length")
+    finish = finish_on_main_road(osm, g, pos, junction)
+    info["junction_node"] = junction
+    if finish is not None and finish != junction:
+        tail = nx.shortest_path(g, junction, finish, weight="length")
+        path = path + tail[1:]
+    else:
+        finish = junction
     pts = [pos[n] for n in path]
     dist = [0.0]
     for a, b in zip(pts, pts[1:]):

@@ -1,0 +1,30 @@
+{
+ "frame": "x east, z south, y up; metres; origin at start line",
+ "origin_utm_epsg32647": [
+  424132.07011655817,
+  865298.0220131691
+ ],
+ "height_encoding": {
+  "type": "uint16le",
+  "min": -30.0,
+  "scale": 0.01
+ },
+ "layers": {
+  "near": {
+   "file": "height_near.bin",
+   "x0": -685.0,
+   "z0": -1255.0,
+   "nx": 857,
+   "nz": 354,
+   "cell": 5.0
+  },
+  "far": {
+   "file": "height_far.bin",
+   "x0": -3750.0,
+   "z0": -4320.0,
+   "nx": 348,
+   "nz": 264,
+   "cell": 30.0
+  }
+ }
+}
