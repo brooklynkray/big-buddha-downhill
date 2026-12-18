@@ -29,3 +29,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .ov-best { font: italic 700 18px 'Trebuchet MS', sans-serif; margin-bottom: 12px; color: #ffd400; }
 .hud-place { position: absolute; top: 60px; left: 18px; font: italic 900 34px/1 'Trebuchet MS', sans-serif; color: #fff; }
 .hud-place small { font-size: 18px; color: #ffd400; }
+.ov-credit { font: 12px 'Trebuchet MS', sans-serif; opacity: .75; margin: -8px 0 12px; }

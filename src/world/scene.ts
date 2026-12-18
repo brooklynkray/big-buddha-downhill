@@ -28,7 +28,7 @@ const PAL = {
 export function buildWorld(data: GameData): World {
   const scene = new THREE.Scene();
   scene.background = HORIZON.clone();
-  scene.fog = new THREE.Fog(HORIZON.clone(), 250, 5200);
+  scene.fog = new THREE.Fog(HORIZON.clone(), 180, 4200);
   buildSky(scene);
   const { sun } = buildLights(scene);
 

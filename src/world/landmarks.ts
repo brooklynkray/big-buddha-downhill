@@ -139,7 +139,7 @@ export function buildLandmarks(d: GameData, route: Route) {
     group.add(instanced(tukTukGeometry(0xd7261e, 0xffd400), VEHICLE_MAT, rank.slice(0, 2)));
     group.add(instanced(tukTukGeometry(0xffc400, 0xd7261e), VEHICLE_MAT, rank.slice(2)));
   }
-  // cafe next to the car park (Brooklyn remembers one; not tagged in OSM, so placed by the car park edge)
+  // cafe next to the car park (in the brief; not tagged in OSM, so its exact spot is an estimate by the car park edge)
   {
     const s = 26, side = 1;
     const p = roadside(s, side, 6);

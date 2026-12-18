@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { cloud } from './textures';
 
-export const HORIZON = new THREE.Color(0xc9d8e3);
+export const HORIZON = new THREE.Color(0xdfe2dc); // hot, humid haze: the horizon goes pale and slightly warm
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.62, 0.64).normalize(); // late morning, sun from the south-west-ish
 
 export function buildSky(scene: THREE.Scene): THREE.Group {
   const g = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x2f7fd6) }, mid: { value: new THREE.Color(0x7fb2e6) }, bot: { value: HORIZON }, sun: { value: SUN_DIR } },
+    uniforms: { top: { value: new THREE.Color(0x2b78cf) }, mid: { value: new THREE.Color(0x8fbbe4) }, bot: { value: HORIZON }, sun: { value: SUN_DIR } },
     vertexShader: `varying vec3 vd; void main(){ vd = normalize((modelMatrix*vec4(position,1.)).xyz - cameraPosition); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `uniform vec3 top, mid, bot, sun; varying vec3 vd;
       void main(){ float h = vd.y; vec3 c = h > 0.18 ? mix(mid, top, smoothstep(0.18, 0.75, h)) : mix(bot, mid, smoothstep(-0.02, 0.18, h));
@@ -37,7 +37,7 @@ export function buildSky(scene: THREE.Scene): THREE.Group {
 export function buildLights(scene: THREE.Scene) {
   const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x5a6b34, 1.15);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d2, 3.0);
+  const sun = new THREE.DirectionalLight(0xffe8c4, 3.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera as THREE.OrthographicCamera;

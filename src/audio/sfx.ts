@@ -3,6 +3,7 @@ export class Sfx {
   private wind: GainNode; private windF: BiquadFilterNode;
   private tyre: GainNode; private tyreF: BiquadFilterNode;
   private tickAcc = 0;
+  private cicada: GainNode;
   readonly out: GainNode;
 
   constructor(readonly ctx: AudioContext, dest: AudioNode) {
@@ -19,10 +20,24 @@ export class Sfx {
     };
     [this.wind, this.windF] = mk('bandpass', 600);
     [this.tyre, this.tyreF] = mk('lowpass', 300);
+    // cicadas: white noise through a tight band near 5 kHz, pulsing like a real chorus
+    const wbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const wd = wbuf.getChannelData(0); for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = wbuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 9;
+    const pulse = ctx.createGain(); pulse.gain.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 38; const lfoG = ctx.createGain(); lfoG.gain.value = 0.5;
+    lfo.connect(lfoG); lfoG.connect(pulse.gain); lfo.start();
+    const swell = ctx.createOscillator(); swell.frequency.value = 0.09; const swellG = ctx.createGain(); swellG.gain.value = 0.35;
+    this.cicada = ctx.createGain(); this.cicada.gain.value = 0;
+    const amp = ctx.createGain(); amp.gain.value = 0.65; swell.connect(swellG); swellG.connect(amp.gain); swell.start();
+    src.connect(bp); bp.connect(pulse); pulse.connect(amp); amp.connect(this.cicada); this.cicada.connect(this.out); src.start();
   }
 
-  update(dt: number, speed: number, onGround: boolean, offRoad: number, pedalling: boolean) {
+  /** jungle 0..1: cicadas loud on the wooded hill, fading out in town */
+  update(dt: number, speed: number, onGround: boolean, offRoad: number, pedalling: boolean, jungle = 1) {
     const t = this.ctx.currentTime;
+    this.cicada.gain.setTargetAtTime(0.09 * jungle, t, 0.8);
     const v = Math.min(1, speed / 25);
     this.wind.gain.setTargetAtTime(v * v * 0.5, t, 0.1);
     this.windF.frequency.setTargetAtTime(400 + v * 1400, t, 0.1);

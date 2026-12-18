@@ -28,12 +28,21 @@ Living handover file. A new session should read this first, then `git log --onel
 ## Status
 - [x] M1 data pipeline + terrain viewer (fly camera)
 - [x] M2 rideable bike, chase camera, timer, finish (autopilot: `node tools/ride.mjs`)
-- [ ] M3 landmark blockout
-- [ ] M4 visual pass (Big Buddha first)
-- [ ] M5 rivals, collisions, shortcuts
-- [ ] M6 audio, menus, results, controller
-- [ ] M7 build + hosting
+- [x] M3 landmark blockout (all LANDMARKS.md entries placed from OSM positions; `src/world/landmarks.ts`)
+- [x] M4 visual pass: Big Buddha model, car park with tuk tuks, stalls, OSM buildings, power lines, vegetation, warm hazy sky
+- [x] M5 five rivals, collisions (poles, rails, buildings, riders), barging, shortcut chute at the hairpin, kickers
+- [x] M6 procedural music (Afro house + UK drill, N/M keys), ride sounds, cicadas, title/pause/results menus, gamepad, credits
+- [x] M7 `npm run build` static site in dist/ verified in `vite preview`; `npm run play`. Not published anywhere: hosting needs Brooklyn's OK.
+
+## Tools
+- `node tools/landmarks.mjs [filter]` screenshots every landmark camera into shots/lm_*.png (`?view=<kind|index>`).
+- `node tools/ride.mjs` runs solo, shortcut and rivals autopilot races (expect about 5:33, 5:23, field 5:25 to 5:35).
+- URL params: `?s=<metres>` start mid-route, `?shot` freeze, `?fly` fly camera, `?menu` title, `?view=` landmark camera, `?q=low`.
 
 ## Known issues / next steps
+- Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
+- Landmark buildings are lookalike blockouts placed at OSM positions; none has been checked against street-level photos yet.
+- The car park cafe is not in OSM; its spot is an estimate. The Big Buddha platform height (375 m) is an estimate (the DSM includes the statue).
+- Low graphics only lowers resolution and turns shadows off; vegetation density is not yet scaled for Iris Xe.
 - Mapillary needs a token; KartaView unreachable. Street-level checks of landmarks still to do.
 - Commons rate limited after ~60 files; retry later for tuk tuks, shop fronts, elephant camps.

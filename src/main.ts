@@ -121,7 +121,16 @@ function titleMenu() {
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
     { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)'), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Controls', ok: () => controlsScreen() },
-  ]);
+    { label: 'Credits', ok: () => creditsScreen() },
+  ], `<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
+}
+function creditsScreen() {
+  overlay.show('CREDITS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.6;font-size:16px">
+    Road, buildings and landmarks: © OpenStreetMap contributors, available under the Open Database Licence (openstreetmap.org/copyright).<br>
+    Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+    provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>
+    Everything else (models, textures, signs, music, sound) is original and made in code for this game.<br>
+    Shop signs are original lookalikes, not real logos. Not affiliated with any business shown.</div>`);
 }
 function cycleMusic(d: number) {
   // Off -> track 0 -> track 1 -> Off
@@ -252,7 +261,7 @@ function frame(now: number) {
   if (audio) {
     const b = player.bike;
     const racing = phase !== 'menu';
-    audio.sfx.update(dt, racing ? b.speed : 0, b.onGround, b.offRoad, c.pedal > 0);
+    audio.sfx.update(dt, racing ? b.speed : 0, b.onGround, b.offRoad, c.pedal > 0, racing ? THREE.MathUtils.clamp((4500 - b.s) / 600, 0.15, 1) : 1);
     if (b.lastLanding > 4) { audio.sfx.thump(b.lastLanding / 12); b.lastLanding = 0; }
   }
   for (const r of riders) updateModel(r);
