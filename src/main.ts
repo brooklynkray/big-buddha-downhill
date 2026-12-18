@@ -70,12 +70,24 @@ overlay.hide();
 // ---- audio: starts on the first key press or click (browser autoplay rules)
 let audio: { ctx: AudioContext; music: Music; sfx: Sfx } | null = null;
 function startAudio() {
-  if (audio || params.has('shot')) return;
-  const ctx = new AudioContext();
+  if (audio) { if (audio.ctx.state === 'suspended') void audio.ctx.resume(); return; }
+  if (params.has('shot')) return;
+  // iPhone/iPad: play game audio even with the silent switch on (Safari 17+)
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  if (nav.audioSession) nav.audioSession.type = 'playback';
+  const ctx = new AudioContext({ latencyHint: 'interactive' });
+  if (ctx.state === 'suspended') void ctx.resume();
   const master = ctx.createGain(); master.connect(ctx.destination);
   audio = { ctx, music: new Music(ctx, master), sfx: new Sfx(ctx, master) };
   audio.music.setVolume(settings.music ? 0.55 : 0);
   audio.music.play(settings.track);
+  document.getElementById('sound-hint')?.remove();
+  ctx.onstatechange = () => { if (ctx.state === 'running') document.getElementById('sound-hint')?.remove(); };
+  // level meter for headless checks
+  const an = ctx.createAnalyser(); an.fftSize = 2048;
+  const spk = ctx.createBiquadFilter(); spk.type = 'highpass'; spk.frequency.value = 180; master.connect(spk); spk.connect(an); // roughly what laptop speakers can play
+  const buf = new Float32Array(an.fftSize);
+  Object.assign(window, { __audioLevel: () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; return { rms: Math.sqrt(s / buf.length), state: ctx.state, t: ctx.currentTime }; } });
 }
 addEventListener('keydown', (e) => {
   startAudio();
@@ -84,6 +96,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') { audio.music.next(); settings.track = audio.music.index; saveSettings(); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
 });
 addEventListener('pointerdown', startAudio);
+addEventListener('mousedown', startAudio);
 // iOS only lets audio start from touchend/click, so unlock (or resume) there too
 for (const ev of ['touchend', 'click']) addEventListener(ev, () => { startAudio(); if (audio?.ctx.state === 'suspended') void audio.ctx.resume(); });
 setupTouch();
@@ -129,7 +142,7 @@ function titleMenu() {
     { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
-  ], `<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
+  ], `${audio && audio.ctx.state === 'running' ? '' : '<div id="sound-hint" class="ov-sound">🔊 Tap or press any key for sound</div>'}<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
 }
 function creditsScreen() {
   overlay.show('CREDITS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.6;font-size:16px">
@@ -137,7 +150,8 @@ function creditsScreen() {
     Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
     provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>
     Everything else (models, textures, signs, music, sound) is original and made in code for this game.<br>
-    Shop signs are original lookalikes, not real logos. Not affiliated with any business shown.</div>`);
+    Shop signs are original lookalikes, not real logos. Not affiliated with any business shown.<br><br>
+    Enjoying it? <a href="https://buymeacoffee.com/brooklynkrm" target="_blank" rel="noopener" style="color:#ffd400">Buy me a coffee ☕</a></div>`);
 }
 function cycleMusic(d: number) {
   // Off -> track 0 -> track 1 -> Off

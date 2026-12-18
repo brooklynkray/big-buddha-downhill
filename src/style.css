@@ -70,3 +70,5 @@ body.touch .hud-br { left: auto; right: 18px; top: calc(140px + env(safe-area-in
 body.touch .hud-prog { right: auto; width: 38vw; }
 @media (max-height: 500px) { body.touch .hud-br { top: 96px; } body.touch .hud-speed { font-size: 38px; } }
 #touchpad .tb-pedal, #touchpad .tb-brake { font-size: min(22px, 4.2vmin); }
+.ov-sound { font: italic 800 20px 'Trebuchet MS', sans-serif; color: #ffd400; margin: -6px 0 12px; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }

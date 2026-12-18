@@ -83,6 +83,9 @@ export class Music {
   kick(t: number, v = 1, punch = 150, low = 45, len = 0.35) {
     const g = this.env(t, 0.002, len, 0.9 * v);
     const o = this.osc('sine', punch, t, len, g); o.frequency.exponentialRampToValueAtTime(low, t + 0.09);
+    // laptop and phone speakers can't play 45 Hz: a knock around 200 Hz and a beater click carry the beat for them
+    const g2 = this.env(t, 0.001, 0.07, 0.45 * v); const o2 = this.osc('triangle', 260, t, 0.08, g2); o2.frequency.exponentialRampToValueAtTime(140, t + 0.06);
+    this.noiseHit(t, 0.22 * v, 0.012, 'highpass', 3500);
   }
   noiseHit(t: number, v: number, len: number, type: BiquadFilterType, f: number, q = 1, toReverb = 0) {
     const src = this.ctx.createBufferSource(); src.buffer = this.noise;
@@ -122,6 +125,7 @@ export class Music {
     const g = this.env(t, 0.003, len, v);
     sh.connect(g);
     const o = this.osc('sine', midi(note) * 1.5, t, len, sh); o.frequency.exponentialRampToValueAtTime(midi(note), t + 0.04);
+    const g2 = this.env(t, 0.003, len * 0.8, v * 0.35); const o2 = this.osc('triangle', midi(note + 12) * 1.5, t, len, g2); o2.frequency.exponentialRampToValueAtTime(midi(note + 12), t + 0.04);
   }
   bass808(t: number, note: number, v: number, len: number, slideTo?: number) {
     const sh = this.ctx.createWaveShaper(); sh.curve = distCurve(6);
@@ -130,6 +134,10 @@ export class Music {
     sh.connect(lp); lp.connect(g); g.connect(this.bus);
     const o = this.osc('sine', midi(note), t, len, sh);
     if (slideTo !== undefined) { o.frequency.setValueAtTime(midi(note), t + len * 0.45); o.frequency.exponentialRampToValueAtTime(midi(slideTo), t + len * 0.75); }
+    // the 808's growl an octave up, for small speakers
+    const g2 = this.ctx.createGain(); g2.gain.setValueAtTime(v * 0.5, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.8); g2.connect(this.bus);
+    const o2 = this.osc('triangle', midi(note + 12), t, len, g2);
+    if (slideTo !== undefined) { o2.frequency.setValueAtTime(midi(note + 12), t + len * 0.45); o2.frequency.exponentialRampToValueAtTime(midi(slideTo + 12), t + len * 0.75); }
   }
 
   // ---------------------------------------------------------------- tracks
@@ -143,7 +151,7 @@ export class Music {
     return {
       name: 'Chalong Sunset', style: 'Afro house', bpm: 122,
       schedule: (st, t, bar) => {
-        const sec = Math.floor(bar / 8) % 4;            // 0 intro-ish, 1-3 full
+        const sec = 1 + (Math.floor(bar / 8) % 3);       // no quiet intro: the groove is all there from bar one, sections 1-3 vary
         const ci = Math.floor(bar / 2) % 4;
         if (st % 4 === 0) this.kick(t, 1);
         if (st === 4 || st === 12) this.noiseHit(t, 0.35, 0.12, 'bandpass', 1500, 0.8, 0.3);
@@ -174,18 +182,19 @@ export class Music {
         const ci = bar % 4;
         const spb = 60 / 142 / 4;
         // hats: sixteenths with triplet rolls at bar ends
-        if (st % 2 === 0) this.noiseHit(t, 0.11, 0.04, 'highpass', 8000);
-        if ((st === 13 || st === 14) && bar % 2 === 1) { for (let k = 1; k < 3; k++) this.noiseHit(t + (spb * k) / 1.5, 0.07, 0.03, 'highpass', 8500); }
+        if (st % 2 === 0) this.noiseHit(t, 0.17, 0.04, 'highpass', 7000);
+        if ((st === 13 || st === 14) && bar % 2 === 1) { for (let k = 1; k < 3; k++) this.noiseHit(t + (spb * k) / 1.5, 0.12, 0.03, 'highpass', 7500); }
         // half-time snare on beat 3, drill ghost snares
-        if (st === 8) this.noiseHit(t, 0.5, 0.18, 'bandpass', 1800, 0.7, 0.35);
-        if ((st === 15 && bar % 2 === 0) || (st === 3 && bar % 4 === 3)) this.noiseHit(t, 0.18, 0.08, 'bandpass', 2000, 0.7);
+        if (st === 8) this.noiseHit(t, 0.75, 0.2, 'bandpass', 1800, 0.7, 0.35);
+        if ((st === 15 && bar % 2 === 0) || (st === 3 && bar % 4 === 3)) this.noiseHit(t, 0.3, 0.08, 'bandpass', 2000, 0.7);
         if (kickPat[st] || (st === 13 && bar % 2 === 1)) this.kick(t, 0.8, 120, 50, 0.2);
         // sliding 808s
         if (st === 0) this.bass808(t, roots[ci], 0.55, spb * 7, bar % 2 ? roots[ci] + 7 : undefined);
         if (st === 10) this.bass808(t, roots[ci] + (bar % 2 ? 3 : 0), 0.45, spb * 6, roots[(ci + 1) % 4]);
         // dark bell melody
-        if (st % 4 === 0) this.pluck(t, bell[ci][st / 4], 0.09, 0.45, 0.6);
-        if (st === 0 && bar % 4 === 0) this.pad(t, [roots[0] + 24, roots[0] + 27, roots[0] + 31], 0.035, (60 / 142) * 16);
+        if (st % 4 === 0) this.pluck(t, bell[ci][st / 4], 0.17, 0.45, 0.6);
+        if (st % 4 === 2 && bar % 2 === 1) this.pluck(t, bell[ci][(st + 2) / 4 % 4] + 12, 0.08, 0.3, 0.6); // answering high bell
+        if (st === 0 && bar % 4 === 0) this.pad(t, [roots[0] + 24, roots[0] + 27, roots[0] + 31], 0.06, (60 / 142) * 16);
       },
     };
   }

@@ -1,15 +1,23 @@
 # Big Buddha Downhill
 
+<p align="center">
+  <a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="https://img.shields.io/badge/%E2%96%B6-play%20in%20your%20browser-2ea44f" alt="play in your browser"></a>
+  <a href="https://buymeacoffee.com/brooklynkrm"><img src="https://img.shields.io/badge/%E2%98%95-buy%20me%20a%20coffee-ffdd00" alt="buy me a coffee"></a>
+</p>
+
 An arcade downhill mountain-bike race down the real road from the **Big Buddha in Phuket, Thailand, to Chalong**: 5.8 km and about 360 m of drop, against five rivals.
 
 **▶ Play it here: https://brooklynkray.github.io/big-buddha-downhill/**
+
+<p align="center"><sub>Free to play, no sign-up, works on phones, tablets and computers ·
+  <a href="https://buymeacoffee.com/brooklynkrm">support the project ☕</a></sub></p>
 
 > **This is a rough first version.** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops, though, are generic stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
 
 ## How to play on an iPad or phone
 
 1. Open **https://brooklynkray.github.io/big-buddha-downhill/** in Safari (iPhone or iPad) or Chrome (Android).
-2. Optional but best: tap **Share**, then **Add to Home Screen**. The game then opens full screen from its own icon, like an app.
+2. Optional but best: make it an app icon. On iPhone/iPad this only works in **Safari itself**: if the link opened inside WhatsApp, Instagram or another browser, choose **Open in Safari** first. Then tap **Share** (square with an up arrow; on newer iOS it may be under **⋯**), swipe up and tap **Add to Home Screen**. On Android, use Chrome's **⋮** menu, then **Add to Home screen** or **Install app**.
 3. **Turn the device sideways.**
 4. Tap **Ride**. On the menu you can also tap Mode, Music and Graphics to change them.
 5. Buttons on screen:
@@ -20,7 +28,7 @@ An arcade downhill mountain-bike race down the real road from the **Big Buddha i
    - **❚❚** (top): pause
 
 Tips:
-- Tap the screen once to start the music; phones keep sound off until you touch the page.
+- Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
 - Phones and tablets start on **Low detail** so it runs smoothly. A newer iPad can try **High detail** under Graphics.
 - The first load downloads about 2 MB, so give it a few seconds on mobile data.
 
@@ -41,6 +49,7 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 
 Tips:
 - Look for the wooden **SHORTCUT** sign at the big hairpin about 850 m down, and hit the wooden kickers for air. Land straight for a speed boost.
+- Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
 - If it stutters, choose **Graphics: Low detail** in the menu and reload the page.
 
 ## What's real and what isn't (yet)
@@ -59,6 +68,10 @@ The goal is a street the locals recognise: the real cafes, the MMA guy's coffee 
 - **Names and rough positions** of shops and places that should be in the game.
 
 Open an issue on this repository with photos or notes. Only photos you own or that have a free licence can be used, and every one is credited.
+
+## Support
+
+If you've enjoyed it and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/brooklynkrm). ☕ It's never expected, and it mostly just covers the costs behind the scenes. Either way, thank you for playing.
 
 ## Run it yourself (developers)
 
