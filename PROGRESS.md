@@ -27,7 +27,7 @@ Living handover file. A new session should read this first, then `git log --onel
 
 ## Status
 - [x] M1 data pipeline + terrain viewer (fly camera)
-- [ ] M2 rideable bike, chase camera, timer, finish
+- [x] M2 rideable bike, chase camera, timer, finish (autopilot: `node tools/ride.mjs`)
 - [ ] M3 landmark blockout
 - [ ] M4 visual pass (Big Buddha first)
 - [ ] M5 rivals, collisions, shortcuts
