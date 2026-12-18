@@ -15,20 +15,32 @@ for (const [name, w, h] of [['ipad', 1180, 820], ['iphone', 844, 390]]) {
   await page.touchscreen.tap(rb.x + 40, rb.y + rb.height / 2);
   await page.waitForTimeout(3500); // countdown
   const box = async (sel) => { const b = await (await page.$(sel)).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-  const pedal = await box('.tb-pedal'), right = await box('.tb-right');
+  const st = await (await page.$('.tb-stick')).boundingBox();
+  const c = { x: st.x + st.width / 2, y: st.y + st.height / 2 }, R = st.width / 2;
   const cdp = await ctx.newCDPSession(page);
-  const before = await page.evaluate(() => { const b = window.__game.player; return { x: b.pos.x, z: b.pos.z, yaw: b.yaw, rx: b.right.x, rz: b.right.z }; });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pedal.x, y: pedal.y, id: 1 }] });
-  await page.waitForTimeout(2500);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: pedal.x, y: pedal.y, id: 1 }, { x: right.x, y: right.y, id: 2 }] });
-  await page.waitForTimeout(700);
+  const touchAt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const pose = () => page.evaluate(() => { const b = window.__game.player; return { x: b.pos.x, z: b.pos.z, yaw: b.yaw, speed: b.speed, tuck: window.__game.riders?.[0]?.tuck }; });
+  const before = await pose();
+  // thumb pushes the stick forward: rides on and tucks once fast
+  await touchAt('touchStart', c.x, c.y); await touchAt('touchMove', c.x, c.y - R * 0.9);
+  await page.waitForTimeout(4000);
+  const fwd = await pose();
+  // forward and a little right: should curve right, gently
+  const y0 = fwd.yaw;
+  await touchAt('touchMove', c.x + R * 0.5, c.y - R * 0.8); await page.waitForTimeout(600);
+  const half = await pose();
   await page.screenshot({ path: `shots/touch_${name}_ride.png` });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  const after = await page.evaluate(() => { const b = window.__game.player; return { x: b.pos.x, z: b.pos.z, yaw: b.yaw, speed: b.speed }; });
-  const dx = after.x - before.x, dz = after.z - before.z;
+  // pull back: brake
+  await touchAt('touchMove', c.x, c.y + R * 0.95); await page.waitForTimeout(1500);
+  const braked = await pose();
+  await touchAt('touchEnd');
+  await page.waitForTimeout(300);
+  const released = await page.evaluate(() => document.querySelector('.knob').style.transform);
+  const dx = fwd.x - before.x, dz = fwd.z - before.z;
+  const after = { speed: fwd.speed, yaw: half.yaw };
   console.log(name, JSON.stringify({ touchClass: await page.evaluate(() => document.body.classList.contains('touch')),
     quality: await page.evaluate(() => localStorage.getItem('bbd-quality')), movedM: +Math.hypot(dx, dz).toFixed(1),
-    speedKmh: +(after.speed * 3.6).toFixed(0), turnedRight: after.yaw < before.yaw }));
+    speedKmh: +(after.speed * 3.6).toFixed(0), tucked: fwd.tuck, turnedRight: half.yaw < y0, brakedToKmh: +(braked.speed * 3.6).toFixed(0), knobReset: released === '' }));
   await ctx.close();
 }
 await browser.close();

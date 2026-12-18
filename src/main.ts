@@ -165,9 +165,9 @@ function cycleMusic(d: number) {
 function toggleQuality() { settings.quality = settings.quality === 'high' ? 'low' : 'high'; saveSettings(); applyQuality(); }
 function controlsScreen() {
   overlay.show('CONTROLS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.8">
-    Steer <b>A D / ← →</b> · left stick<br>Pedal <b>W / ↑</b> · RT or Ⓐ &nbsp; Brake <b>S / ↓</b> · LT or Ⓑ<br>
-    Tuck <b>Shift</b> · bumpers &nbsp; Barge <b>Space</b> · Ⓧ<br>Restart <b>R</b> · Back &nbsp; Pause <b>Esc</b> · Start<br>
-    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br>Phone / iPad: ◀ ▶ on the left, PEDAL BRAKE TUCK BARGE on the right, ❚❚ to pause<br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
+    Steer <b>A D / ← →</b> · left stick<br>Ride forward <b>W / ↑</b> · stick up, RT or Ⓐ: pedals, then tucks by itself when fast<br>Brake <b>S / ↓</b> · stick down, LT or Ⓑ<br>
+    Tuck only (coast) <b>Shift</b> · bumpers &nbsp; Barge <b>Space</b> · Ⓧ<br>Restart <b>R</b> · Back &nbsp; Pause <b>Esc</b> · Start<br>
+    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br>Phone / iPad: stick on the left (sideways steers, up rides, down brakes); GO, BRAKE and BARGE on the right; ❚❚ to pause<br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
 }
 function pauseMenu() {
   phase = 'paused';
@@ -234,6 +234,8 @@ function stepRace(dt: number, c: Controls) {
       if (r === player) {
         if (phase === 'countdown') return { ...c, pedal: 0, steer: 0, bump: false };
         if (r.finished !== undefined) return { ...NONE, brake: 0.6 };
+        // riding forward pedals while slow and tucks by itself once fast, so nobody has to hold two keys
+        if (c.pedal > 0.5 && c.brake === 0 && r.bike.speed > 8.5) return { ...c, tuck: true };
         return c;
       }
       if (phase === 'countdown') return NONE;

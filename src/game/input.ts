@@ -49,8 +49,11 @@ export function readControls(): Controls {
   if (pad) {
     const b = pad.buttons.map((x) => x.pressed);
     const edge = (i: number) => b[i] && !padPrev[i];
-    const ax = pad.axes[0] ?? 0;
+    const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
     if (Math.abs(ax) > 0.15) steer = Math.sign(ax) * (Math.abs(ax) - 0.15) / 0.85;
+    // left stick forward rides on, pulled back brakes
+    if (ay < -0.35) pedal = Math.max(pedal, 1);
+    if (ay > 0.35) brake = Math.max(brake, (ay - 0.35) / 0.65);
     pedal = Math.max(pedal, pad.buttons[7]?.value ?? 0, b[0] ? 1 : 0);   // RT or A
     brake = Math.max(brake, pad.buttons[6]?.value ?? 0, b[1] ? 1 : 0);   // LT or B
     tuck = tuck || !!b[4] || !!b[5];                                        // bumpers
@@ -60,7 +63,11 @@ export function readControls(): Controls {
     confirm = confirm || edge(0);
     padPrev = b;
   }
-  if (touch.left || touch.right) steer = (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
+  if (touch.stick) {
+    if (touch.stickX !== 0) steer = touch.stickX;
+    if (touch.stickY < -0.2) pedal = 1;
+    if (touch.stickY > 0.2) brake = Math.max(brake, Math.min(1, touch.stickY * 1.3));
+  }
   if (touch.pedal) pedal = 1;
   if (touch.brake) brake = 1;
   tuck = tuck || touch.tuck;

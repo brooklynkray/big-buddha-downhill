@@ -45,7 +45,6 @@ body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout
 .tb-pedal { width: 22vmin; height: 22vmin; right: calc(4vmin + env(safe-area-inset-right)); bottom: calc(5vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(40,160,70,.45) !important; }
 .tb-brake { width: 16vmin; height: 16vmin; right: calc(28vmin + env(safe-area-inset-right)); bottom: calc(5vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(200,40,40,.45) !important; }
 .tb-small { width: 15vmin; height: 9vmin; font-size: 16px !important; }
-.tb-tuck { right: calc(7vmin + env(safe-area-inset-right)); bottom: calc(30vmin + env(safe-area-inset-bottom)); }
 .tb-bump { right: calc(28.5vmin + env(safe-area-inset-right)); bottom: calc(24vmin + env(safe-area-inset-bottom)); }
 .tb-pause { width: 11vmin; height: 8vmin; left: 50%; margin-left: -5.5vmin; top: calc(2vmin + env(safe-area-inset-top)); font-size: 20px !important; }
 #touchpad .tb.on.tb-pedal, #touchpad .tb.on.tb-brake { background: rgba(255,212,0,.8) !important; }
@@ -72,3 +71,6 @@ body.touch .hud-prog { right: auto; width: 38vw; }
 #touchpad .tb-pedal, #touchpad .tb-brake { font-size: min(22px, 4.2vmin); }
 .ov-sound { font: italic 800 20px 'Trebuchet MS', sans-serif; color: #ffd400; margin: -6px 0 12px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
+.tb-stick { width: 34vmin; height: 34vmin; left: calc(4vmin + env(safe-area-inset-left)); bottom: calc(4vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(0,0,0,.28) !important; }
+.tb-stick .knob { display: block; width: 15vmin; height: 15vmin; border-radius: 50%; background: rgba(255,255,255,.55); border: 3px solid rgba(255,255,255,.85); box-shadow: 0 3px 8px rgba(0,0,0,.4); pointer-events: none; }
+#touchpad .tb-stick.on .knob { background: rgba(255,212,0,.85); }

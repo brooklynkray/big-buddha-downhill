@@ -21,9 +21,9 @@ An arcade downhill mountain-bike race down the real road from the **Big Buddha i
 3. **Turn the device sideways.**
 4. Tap **Ride**. On the menu you can also tap Mode, Music and Graphics to change them.
 5. Buttons on screen:
-   - **◀ ▶** (left thumb): steer
-   - **PEDAL** (big green, right thumb): pedal. You can slide your thumb across to **BRAKE**.
-   - **TUCK**: crouch for more speed on straights
+   - **Stick** (left thumb): push up to ride (you pedal, then tuck down by yourself once you're fast), push sideways to steer (a little or a lot), pull back to brake
+   - **GO** (big green, right thumb): ride forward, if you'd rather steer with the stick and go with the other thumb
+   - **BRAKE**: brake hard. You can slide your thumb across from GO.
    - **BARGE**: shove a rider next to you
    - **❚❚** (top): pause
 
@@ -39,9 +39,9 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 | Action | Keyboard | Controller |
 |---|---|---|
 | Steer | A / D or ← → | Left stick |
-| Pedal | W or ↑ | RT or Ⓐ |
-| Brake | S or ↓ | LT or Ⓑ |
-| Tuck (faster) | Shift | Bumpers |
+| Ride forward (pedals, then tucks by itself when fast) | W or ↑ | Stick up, RT or Ⓐ |
+| Brake | S or ↓ | Stick down, LT or Ⓑ |
+| Tuck only, to coast | Shift | Bumpers |
 | Barge | Space | Ⓧ |
 | Pause | Esc | Start |
 | Restart | R | Back |
