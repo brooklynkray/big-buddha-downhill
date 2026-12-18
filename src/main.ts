@@ -76,6 +76,7 @@ let viewCam: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
 if (view) {
   const pl = world.landmarks.find((l, i) => l.kind === view || String(i) === view || l.name === view);
   if (pl) viewCam = pl.camera;
+  hud.setVisible(false);
 }
 Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
 const FIXED = 1 / 120;

@@ -305,7 +305,7 @@ export function buildLandmarks(d: GameData, route: Route) {
                            : sign('MINI MART', { bg: '#8dc63f', fg: '#ffffff', sub: 'มินิมาร์ท · OPEN DAILY', w: 768, h: 160 }) }), STEEL]);
         fascia.position.set(0, 3.25, 4.1); g.add(fascia);
         const awning = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.15, 2.2), lam({ color: seven ? 0x1a8a3c : 0x5d9a2a })); awning.position.set(0, 2.75, 5.1); g.add(awning);
-        const pos = lm.offset < 30 ? site : roadside(s, side, 9);
+        const pos = roadside(s, side, shopOffset(lm, half));
         g.position.copy(pos); g.position.y = H(pos.x, pos.z); g.rotation.y = yawRoad;
         g.traverse((o) => { o.castShadow = true; });
         group.add(g);
@@ -334,6 +334,14 @@ export function buildLandmarks(d: GameData, route: Route) {
   return { group, placed };
 }
 
-export const landmarkSkip = (d: GameData): { x: number; z: number; r: number }[] =>
+export const landmarkSkip = (d: GameData, route: Route): { x: number; z: number; r: number }[] =>
   d.world.landmarks.filter((l: Landmark) => l.kind === 'seven_eleven' || l.kind === 'big_c' || l.kind === 'big_buddha')
-    .map((l) => ({ x: l.x, z: l.z, r: l.kind === 'big_buddha' ? 55 : 9 }));
+    .map((l) => {
+      if (l.kind === 'big_buddha') return { x: l.x, z: l.z, r: 55 };
+      const s = Math.min(route.length - 5, Math.max(5, l.s));
+      const p = route.pointAt(s).addScaledVector(route.rightAt(s), (l.side || 1) * (route.width / 2 + shopOffset(l, route.width / 2)));
+      return { x: p.x, z: p.z, r: 11 };
+    });
+
+/** Shops sit at their real distance from the road (Chao Fa West is a dual carriageway), but at least 9 m out. */
+function shopOffset(l: Landmark, half: number) { return Math.max(9, l.offset - half + 5); }

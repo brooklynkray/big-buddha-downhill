@@ -82,7 +82,7 @@ export function buildWorld(data: GameData): World {
   scene.add(veg);
   console.log('vegetation instances', veg.userData.count);
 
-  const bld = buildBuildings(data.world.buildings, route, (x, z) => groundHeight(data, x, z), { townFrom: 4300, skipNear: landmarkSkip(data) });
+  const bld = buildBuildings(data.world.buildings, route, (x, z) => groundHeight(data, x, z), { townFrom: 4300, skipNear: landmarkSkip(data, route) });
   scene.add(bld.group);
   const lms = buildLandmarks(data, route);
   scene.add(lms.group);
