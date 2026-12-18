@@ -67,6 +67,9 @@ def build(dem_path, route_latlon, margin=450.0, cell=5.0, far_margin=3500.0, far
     origin = (float(e[0]), float(n[0]))
     x, z = np.array(e) - origin[0], origin[1] - np.array(n)
     rx, rz, rs = densify(x, z)
+    # OSM stores the road as straight segments; round the corners (sigma 6 m keeps hairpins tight)
+    rx = gaussian_filter1d(rx, sigma=3, mode="nearest"); rz = gaussian_filter1d(rz, sigma=3, mode="nearest")
+    rx, rz, rs = densify(rx, rz)
 
     def grid_bounds(m, c):
         x0 = np.floor((rx.min() - m) / c) * c; x1 = np.ceil((rx.max() + m) / c) * c

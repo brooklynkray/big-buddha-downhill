@@ -1,8 +1,8 @@
 {
- "route_length_m": 5894.041968261005,
- "start_h": 369.0739440917969,
- "finish_h": 8.32105541229248,
- "drop_m": 360.7528991699219,
+ "route_length_m": 5843.307980644661,
+ "start_h": 369.102294921875,
+ "finish_h": 8.323915481567383,
+ "drop_m": 360.77838134765625,
  "near_grid": [
   857,
   354
@@ -16,100 +16,100 @@
    "parking",
    "Big Buddha Parking",
    0.0,
-   10.4
+   12.3
   ],
   [
    "big_buddha",
    "Phuket Big Buddha",
-   78.0,
-   65.3
+   72.0,
+   65.5
   ],
   [
    "cafe",
    "Nak-Kerd Seaview cafe",
-   838.0,
+   822.0,
    18.2
   ],
   [
    "elephant",
    "Elephant farm",
-   1758.0,
-   15.9
+   1734.0,
+   16.0
   ],
   [
    "cafe",
    "Million Chili Cafe",
-   2288.0,
-   12.1
+   2258.0,
+   12.4
   ],
   [
    "elephant",
    "Elephant Feeding",
-   2302.0,
-   12.9
+   2274.0,
+   13.5
   ],
   [
    "cafe",
    "Baan Phu Du Lay Cafe",
-   3030.0,
-   19.5
+   2994.0,
+   19.6
   ],
   [
    "elephant",
    "Elephant bathing",
-   3478.0,
-   130.6
+   3444.0,
+   130.7
   ],
   [
    "tiger",
    "Tiger Park Big Buddha",
-   4020.0,
+   3980.0,
    52.4
   ],
   [
    "atv",
    "ATV adventure",
-   4626.0,
-   9.8
+   4582.0,
+   9.9
   ],
   [
    "atv",
    "ATV / Buggy to Big Buddha",
-   4880.0,
-   6.2
+   4834.0,
+   6.3
   ],
   [
    "elephant",
    "Elephant",
-   4882.0,
+   4838.0,
    5.6
   ],
   [
    "seven_eleven",
    "7 eleven",
-   5434.0,
+   5388.0,
    12.5
   ],
   [
    "seven_eleven",
    "7-Eleven",
-   5586.0,
+   5538.0,
    22.2
   ],
   [
    "seven_eleven",
    "7-eleven",
-   5894.0,
-   42.2
+   5843.3,
+   44.6
   ],
   [
    "big_c",
    "Mini Big C",
-   5894.0,
-   18.5
+   5843.3,
+   19.2
   ]
  ],
- "buildings": 1641,
+ "buildings": 1638,
  "landuse": 481,
  "roads": 718,
  "power": 1
