@@ -52,6 +52,10 @@ Tips:
 - Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
 - If it stutters, choose **Graphics: Low detail** in the menu and reload the page.
 
+## What's new
+
+The version number is shown at the bottom of the game screen. See the **[changelog](CHANGELOG.md)** for what changed in each version, or the [Releases](https://github.com/brooklynkray/big-buddha-downhill/releases) page.
+
 ## What's real and what isn't (yet)
 
 | Real | Not real yet |
