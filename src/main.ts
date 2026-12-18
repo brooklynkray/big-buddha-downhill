@@ -12,6 +12,8 @@ import { drive } from './game/ai';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -109,9 +111,7 @@ function frame(now: number) {
   poseRider(model, player.yaw, player.lean, player.pitch, player.wheelSpin, player.pedalPhase, c.tuck);
   model.root.position.copy(player.pos);
   if (fly.enabled) fly.update(dt); else chase.update(dt, player, (x, z) => groundHeight(data, x, z));
-  world.sun.position.set(player.pos.x - 300, player.pos.y + 600, player.pos.z + 200);
-  world.sun.target.position.copy(player.pos);
-  world.update(dt, camera);
+  world.update(dt, camera, fly.enabled ? camera.position : player.pos);
   hud.update({ speed: player.speed, time: raceTime, s: player.s, dots: [{ x: player.pos.x, z: player.pos.z, me: true }] });
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -119,6 +119,7 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 // test hooks for headless checks
+Object.assign(window, { __renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) });
 Object.assign(window, {
   __state: { ready: true, length: route.length },
   __game: { player, route, step: (sec: number, ctl: Partial<ReturnType<typeof readControls>> = {}) => {
