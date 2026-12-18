@@ -12,7 +12,7 @@ import { Sfx } from './audio/sfx';
 import { Obstacles, RIVALS, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
 import { Overlay, resultsTable } from './game/menu';
 import { BUDDHA_PLATFORM } from './world/landmarks';
-import { setupTouch, showTouchPad, isTouchDevice } from './game/touch';
+import { setupTouch, showTouchPad } from './game/touch';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -24,8 +24,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // ---- settings (remembered)
 const settings = {
-  // tablets and phones start on Low; anyone can switch in the menu
-  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? (isTouchDevice() ? 'low' : 'high'))) as 'high' | 'low',
+  // everyone starts on High detail (Brooklyn's call); Low stays in the menu for slow devices
+  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? 'high')) as 'high' | 'low',
   rivals: localStorage.getItem('bbd-rivals') !== '0',
   track: Number(localStorage.getItem('bbd-track') ?? 0),
   music: localStorage.getItem('bbd-muted') !== '1',

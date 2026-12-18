@@ -29,7 +29,7 @@ An arcade downhill mountain-bike race down the real road from the **Big Buddha i
 
 Tips:
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
-- Phones and tablets start on **Low detail** so it runs smoothly. A newer iPad can try **High detail** under Graphics.
+- It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail** and reload.
 - The first load downloads about 2 MB, so give it a few seconds on mobile data.
 
 ## How to play on a laptop or computer
