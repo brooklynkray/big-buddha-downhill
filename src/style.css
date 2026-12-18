@@ -74,3 +74,6 @@ body.touch .hud-prog { right: auto; width: 38vw; }
 .tb-stick { width: 34vmin; height: 34vmin; left: calc(4vmin + env(safe-area-inset-left)); bottom: calc(4vmin + env(safe-area-inset-bottom)); border-radius: 50% !important; background: rgba(0,0,0,.28) !important; }
 .tb-stick .knob { display: block; width: 15vmin; height: 15vmin; border-radius: 50%; background: rgba(255,255,255,.55); border: 3px solid rgba(255,255,255,.85); box-shadow: 0 3px 8px rgba(0,0,0,.4); pointer-events: none; }
 #touchpad .tb-stick.on .knob { background: rgba(255,212,0,.85); }
+/* ---- version tag: always visible, never in the way */
+#version { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: calc(6px + env(safe-area-inset-bottom));
+  font: 700 13px/1 system-ui, sans-serif; color: rgba(255,255,255,.8); text-shadow: 0 1px 2px #000; pointer-events: none; }

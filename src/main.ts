@@ -65,6 +65,8 @@ const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
 fly.enabled = params.has('fly');
 const hud = new Hud(route);
+// version tag, so players can see they have the newest publish (V<n> goes up by one each deploy)
+{ const v = document.createElement('div'); v.id = 'version'; v.textContent = 'V' + __RELEASE__ + (import.meta.env.DEV ? ' dev' : ''); document.body.appendChild(v); }
 const overlay = new Overlay();
 overlay.hide();
 

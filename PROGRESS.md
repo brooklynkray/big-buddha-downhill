@@ -12,6 +12,7 @@ Living handover file. A new session should read this first, then `git log --onel
 ## How to run
 - Data: `cd pipeline && uv run python -m bbd_pipeline all` (downloads once into data/raw, writes public/data). Tests: `uv run pytest`.
 - Game: `npm run dev` (port 5173). Tests: `npm test`. Types: `npm run typecheck`.
+- Version: the RELEASE file is shown on screen as V<n>; `npm run deploy` raises it by one and commits it. Tell players which V<n> has a fix.
 - Screenshot: `node tools/shot.mjs "http://localhost:5173/?<params>" shots/x.png 4000` (headless Chromium, real GPU).
 - Reference photos: `python3 -I tools/commons.py <outdir> "cat:<Category>"` (Commons is rate limited; it waits 2 s per file).
 

@@ -2,6 +2,11 @@
 # Build the game and publish dist/ to the gh-pages branch (GitHub Pages serves it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# raise the on-screen version (V<n>) by one and record it, so players can tell they have this publish
+release=$(( $(cat RELEASE) + 1 ))
+echo "$release" > RELEASE
+git add RELEASE
+git commit -qm "Release V$release" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 npm run build
 src_rev=$(git rev-parse --short HEAD)
 tmp=$(mktemp -d)
@@ -20,4 +25,4 @@ cd "$tmp"
 git add -A
 git commit -qm "Deploy $src_rev" || { echo "Nothing changed"; exit 0; }
 git push -q origin HEAD:refs/heads/gh-pages
-echo "Deployed $src_rev to gh-pages"
+echo "Deployed V$release ($src_rev) to gh-pages"
