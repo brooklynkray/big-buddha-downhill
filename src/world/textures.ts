@@ -125,16 +125,67 @@ export function wall(base: string, seed = 1, windows = true) {
 }
 
 /** Ground-floor shop front: roller shutters half up, dark interior. */
-export const shopfront = (seed = 1) => memo(`shop-${seed}`, () => {
-  const [c, x] = canvas(256, 128);
-  const r = rng(seed);
-  x.fillStyle = '#222'; x.fillRect(0, 0, 256, 128);
-  const up = 40 + r() * 40;
-  for (let y = 0; y < up; y += 4) { x.fillStyle = y % 8 ? '#9aa0a3' : '#7d8285'; x.fillRect(0, y, 256, 4); }
-  const items = ['#d33', '#3a3', '#33d', '#dd3', '#fa0', '#eee'];
-  for (let i = 0; i < 40; i++) { x.fillStyle = items[Math.floor(r() * items.length)]; x.fillRect(r() * 256, up + 10 + r() * (100 - up), 6 + r() * 10, 8 + r() * 10); }
-  x.fillStyle = '#666'; x.fillRect(0, 0, 8, 128); x.fillRect(248, 0, 8, 128);
-  return toTex(c, false);
+/**
+ * Open Thai shop fronts, 4 variants stacked in one texture (each 4 m wide x one storey):
+ * 0 mini mart (shelves + drinks fridge), 1 noodle shop (stools, steel counter), 2 motorbike repair, 3 pharmacy counter.
+ * Shutters are rolled up into a box at the top, the way shops are open all day.
+ */
+export const shopfront = () => memo('shopfront-atlas', () => {
+  const W = 512, H = 256;
+  const [c, x] = canvas(W, H * 4);
+  const r = rng(7);
+  for (let k = 0; k < 4; k++) {
+    const y0 = k * H;
+    // interior: warm dark, lighter towards the back wall under fluorescent tubes
+    const g = x.createLinearGradient(0, y0, 0, y0 + H);
+    g.addColorStop(0, '#2c2620'); g.addColorStop(0.5, '#4a4238'); g.addColorStop(1, '#3a332b');
+    x.fillStyle = g; x.fillRect(0, y0, W, H);
+    x.fillStyle = '#8f8a80'; x.fillRect(0, y0 + 64, W, 110); // back wall
+    x.fillStyle = '#f4fbff'; for (const tx of [90, 300]) x.fillRect(tx, y0 + 40, 120, 6); // tube lights
+    if (k === 0) {
+      for (let row = 0; row < 4; row++) for (let i = 0; i < 26; i++) {
+        x.fillStyle = ['#e23', '#f80', '#fd2', '#3b3', '#29e', '#fff', '#c3c'][Math.floor(r() * 7)];
+        x.fillRect(40 + i * 12, y0 + 84 + row * 26, 9, 18);
+      }
+      x.fillStyle = '#ccd'; for (let row = 0; row < 5; row++) x.fillRect(36, y0 + 102 + row * 26, 320, 3);
+      // glowing drinks fridge
+      x.fillStyle = '#dff3ff'; x.fillRect(380, y0 + 70, 100, 150);
+      for (let row = 0; row < 5; row++) for (let i = 0; i < 6; i++) { x.fillStyle = ['#e22', '#2a2', '#fc0', '#36f'][(i + row) % 4]; x.fillRect(388 + i * 15, y0 + 80 + row * 28, 10, 20); }
+      x.strokeStyle = '#999'; x.lineWidth = 4; x.strokeRect(380, y0 + 70, 100, 150);
+    } else if (k === 1) {
+      // steel noodle cart + counter, plastic stools and tables
+      x.fillStyle = '#c9ced2'; x.fillRect(30, y0 + 140, 180, 80); x.fillStyle = '#9aa2a8'; x.fillRect(30, y0 + 140, 180, 10);
+      x.fillStyle = '#e9e2d2'; x.fillRect(40, y0 + 90, 160, 50); // glass cabinet
+      x.fillStyle = '#d93'; for (let i = 0; i < 6; i++) x.fillRect(50 + i * 25, y0 + 110, 16, 22);
+      for (let i = 0; i < 4; i++) {
+        x.fillStyle = '#eee'; x.fillRect(250 + i * 60, y0 + 170, 46, 8); x.fillRect(266 + i * 60, y0 + 178, 12, 50); // table
+        x.fillStyle = ['#e22', '#29e', '#e22', '#2b4'][i]; x.fillRect(240 + i * 60, y0 + 205, 20, 26); x.fillRect(286 + i * 60, y0 + 205, 20, 26); // stools
+      }
+      x.fillStyle = '#c11'; x.fillRect(260, y0 + 70, 200, 26); x.fillStyle = '#fff'; x.font = 'bold 18px sans-serif'; x.fillText('ก๋วยเตี๋ยว  30฿', 280, y0 + 90);
+    } else if (k === 2) {
+      // motorbike repair: tyres on the wall, tools, a scooter on the floor
+      for (let i = 0; i < 7; i++) { x.strokeStyle = '#111'; x.lineWidth = 9; x.beginPath(); x.arc(50 + i * 62, y0 + 100, 22, 0, Math.PI * 2); x.stroke(); }
+      x.fillStyle = '#b33'; x.fillRect(30, y0 + 140, 120, 50); x.fillStyle = '#777'; for (let i = 0; i < 10; i++) x.fillRect(36 + i * 11, y0 + 146, 4, 26);
+      x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(260, y0 + 220, 20, 0, 7); x.arc(360, y0 + 220, 20, 0, 7); x.fill();
+      x.fillStyle = '#d22'; x.fillRect(255, y0 + 175, 110, 30); x.fillRect(330, y0 + 150, 20, 30);
+      x.fillStyle = '#556'; x.fillRect(420, y0 + 150, 70, 80);
+    } else {
+      // pharmacy / clinic counter: white shelves of boxes behind a glass counter, green cross
+      x.fillStyle = '#f2f2ee'; x.fillRect(0, y0 + 64, W, 110);
+      for (let row = 0; row < 4; row++) for (let i = 0; i < 30; i++) { x.fillStyle = ['#fff', '#cde', '#fdd', '#dfd', '#ffd'][Math.floor(r() * 5)]; x.fillRect(30 + i * 15, y0 + 74 + row * 24, 12, 18); }
+      x.fillStyle = 'rgba(200,230,240,0.85)'; x.fillRect(40, y0 + 170, 430, 60); x.fillStyle = '#9ab'; x.fillRect(40, y0 + 170, 430, 4);
+      x.fillStyle = '#0a8a4a'; x.fillRect(236, y0 + 20, 40, 120 / 3); x.fillRect(216, y0 + 30, 80, 20);
+    }
+    // rolled-up shutter box and its guide rails, pilasters at the bay edges, tiled floor edge
+    x.fillStyle = '#a3a8ab'; x.fillRect(0, y0, W, 26);
+    for (let y = y0 + 4; y < y0 + 26; y += 5) { x.fillStyle = '#878c8f'; x.fillRect(0, y, W, 2); }
+    x.fillStyle = '#d9d4c7'; x.fillRect(0, y0, 22, H); x.fillRect(W - 22, y0, 22, H);
+    x.fillStyle = '#6d7174'; x.fillRect(22, y0 + 26, 5, H - 26); x.fillRect(W - 27, y0 + 26, 5, H - 26);
+    x.fillStyle = '#bfb8a8'; x.fillRect(0, y0 + H - 10, W, 10);
+  }
+  const t = toTex(c, false);
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
 });
 
 export const roofTiles = (base = '#b5562e') => memo(`roof-${base}`, () => {

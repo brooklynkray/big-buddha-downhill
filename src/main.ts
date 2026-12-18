@@ -125,7 +125,7 @@ function titleMenu() {
     { label: 'Ride', ok: () => newRace() },
     { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops, tablets)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
   ], `<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
@@ -160,7 +160,7 @@ function pauseMenu() {
     { label: 'Carry on', ok: () => { overlay.hide(); phase = 'race'; } },
     { label: 'Restart', ok: () => newRace() },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops, tablets)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Quit to title', ok: () => titleMenu() },
   ]);
 }
@@ -187,9 +187,17 @@ if (view) {
   const pl = world.landmarks.find((l, i) => l.kind === view || String(i) === view || l.name === view);
   if (pl) viewCam = pl.camera;
 }
+// ?cam=x,y,z,tx,ty,tz or ?cam=s,side,back,up (relative to the route at s) for comparison shots
+const camP = params.get('cam')?.split(',').map(Number);
+if (camP?.length === 6) viewCam = { from: new THREE.Vector3(camP[0], camP[1], camP[2]), to: new THREE.Vector3(camP[3], camP[4], camP[5]) };
+else if (camP?.length === 4) {
+  const [cs, side, back, up] = camP, p0 = route.pointAt(cs - back), r = route.rightAt(cs), p1 = route.pointAt(cs).addScaledVector(r, side * 12);
+  viewCam = { from: p0.clone().addScaledVector(r, -side * 2).setY(p0.y + up), to: p1.setY(p1.y + 3) };
+}
+if (camP) hud.setVisible(false);
 Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
 if (params.has('s') || params.has('shot') || fly.enabled) newRace(); else titleMenu();
-if (view) hud.setVisible(false);
+if (view || camP) hud.setVisible(false);
 if (params.has('menu')) titleMenu();
 if (fly.enabled) {
   const p = route.pointAt(startS), t = route.tangentAt(startS);
@@ -299,11 +307,11 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 // test hooks for headless checks
-Object.assign(window, { __renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) });
+Object.assign(window, { __scene: scene, __renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) });
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
-    player: player.bike, route, riders, kickers: world.kickers, ground: player.ground,
+    player: player.bike, route, riders, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
     phase: () => phase,
     step: (sec: number, ctl: Partial<Controls> = {}) => {
       const base = { ...NONE, ...ctl };

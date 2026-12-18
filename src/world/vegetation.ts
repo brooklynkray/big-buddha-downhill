@@ -6,7 +6,7 @@ import { LU } from './landuse';
 import { frond } from './textures';
 import { fbm } from './noise';
 
-type Kind = 'jungle' | 'palm' | 'banana' | 'rubber' | 'bush' | 'bamboo';
+type Kind = 'jungle' | 'mid' | 'palm' | 'banana' | 'rubber' | 'bush' | 'bamboo';
 
 function colourGeo(g: THREE.BufferGeometry, c: number, jitter = 0.08): THREE.BufferGeometry {
   const n = g.attributes.position.count;
@@ -20,19 +20,49 @@ function colourGeo(g: THREE.BufferGeometry, c: number, jitter = 0.08): THREE.Buf
   return g.index ? g.toNonIndexed() : g;
 }
 
-function jungleTree(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  parts.push(colourGeo(new THREE.CylinderGeometry(0.22, 0.38, 7, 5).translate(0, 3.5, 0), 0x4e4032));
-  const blobs: [number, number, number, number, number][] = [[0, 8.5, 0, 4.6, 0x2f5f24], [2.6, 7, 1.2, 3.6, 0x3a6d29], [-2.5, 7.4, -1.2, 3.8, 0x2a5520], [0.6, 10.8, -0.8, 3.3, 0x447a2f], [-0.6, 4.6, 1.8, 2.6, 0x356a27]];
-  for (const [x, y, z, r, c] of blobs) parts.push(colourGeo(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1).translate(x, y, z), c, 0.12));
-  return mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p; }))!;
+const strip = (ps: THREE.BufferGeometry[]) => mergeGeometries(ps.map((p) => { if (p.attributes.uv) p.deleteAttribute('uv'); return p; }))!;
+const clump = (r: number, x: number, y: number, z: number, c: number, flat = 0.45) =>
+  colourGeo(new THREE.IcosahedronGeometry(r, 0).scale(1, flat, 1).rotateY(x * 1.7 + z).translate(x, y, z), c, 0.14);
+
+/** Emergent rainforest tree: tall, thin, pale trunk and a wide flat umbrella crown of many small clumps. */
+function umbrellaTree(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [colourGeo(new THREE.CylinderGeometry(0.22, 0.42, 14, 6).translate(0, 7, 0), 0x9d9483)];
+  // two forked limbs up into the crown
+  for (const [ax, az] of [[1, 0.3], [-0.8, -0.6], [0.2, 1]]) {
+    const limb = new THREE.CylinderGeometry(0.08, 0.16, 4.2, 5).translate(0, 2.1, 0);
+    limb.rotateZ(-ax * 0.55); limb.rotateX(az * 0.55); limb.translate(0, 12.5, 0);
+    parts.push(colourGeo(limb, 0x8f8676));
+  }
+  const greens = [0x3f7a2a, 0x58912f, 0x2f6421, 0x6c9d36, 0x4a8530];
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.39, rr = i === 0 ? 0 : 1.6 + (i % 4) * 1.25;
+    parts.push(clump(1.9 + (i % 3) * 0.5, Math.cos(a) * rr, 15.2 + (i % 3) * 0.6 - rr * 0.18, Math.sin(a) * rr, greens[i % greens.length], 0.42));
+  }
+  return strip(parts);
 }
 
+/** Mid-storey tree: crooked trunk, clumps at several heights (fig / mango / jackfruit kind of shape). */
+function midTree(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const t = new THREE.CylinderGeometry(0.18, 0.32, 7.5, 5).translate(0, 3.75, 0); t.rotateZ(0.08);
+  parts.push(colourGeo(t, 0x6e5d4a));
+  const greens = [0x2c5a1f, 0x3c7028, 0x24501b, 0x4f8630];
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.1, rr = 0.6 + (i % 3) * 1.1;
+    parts.push(clump(1.5 + (i % 2) * 0.6, Math.cos(a) * rr + 0.4, 5.5 + (i % 4) * 1.1, Math.sin(a) * rr, greens[i % greens.length], 0.6));
+  }
+  return strip(parts);
+}
+
+/** Para rubber tree: slim smooth grey trunk, slight lean, light airy crown high up. */
 function rubberTree(): THREE.BufferGeometry {
-  const parts = [colourGeo(new THREE.CylinderGeometry(0.16, 0.22, 8, 5).translate(0, 4, 0), 0x8a8274),
-    colourGeo(new THREE.IcosahedronGeometry(2.6, 0).scale(1, 1.3, 1).translate(0, 9, 0), 0x4f7f2e, 0.15),
-    colourGeo(new THREE.IcosahedronGeometry(1.8, 0).translate(1, 7.4, 0.6), 0x5a8a35, 0.15)];
-  return mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p; }))!;
+  const t = new THREE.CylinderGeometry(0.12, 0.18, 9, 5).translate(0, 4.5, 0); t.rotateZ(0.06);
+  const parts = [colourGeo(t, 0x9a958a)];
+  // tapping scar: a pale band near the bottom
+  parts.push(colourGeo(new THREE.CylinderGeometry(0.185, 0.19, 0.7, 5).translate(0, 1.2, 0), 0xd8d0bc));
+  const greens = [0x6a9a37, 0x7fac3e, 0x5c8c32];
+  for (let i = 0; i < 6; i++) { const a = i * 2.5, rr = 0.5 + (i % 3) * 0.8; parts.push(clump(1.1 + (i % 2) * 0.4, Math.cos(a) * rr + 0.4, 8.2 + (i % 3) * 0.9, Math.sin(a) * rr, greens[i % 3], 0.65)); }
+  return strip(parts);
 }
 
 function bush(): THREE.BufferGeometry {
@@ -95,7 +125,7 @@ function bananaLeaves(): THREE.BufferGeometry {
 }
 function bananaStem() { const g = colourGeo(new THREE.CylinderGeometry(0.14, 0.2, 2.8, 5).translate(0, 1.4, 0), 0x6f8a3a); g.deleteAttribute('uv'); return g; }
 
-interface Instance { x: number; y: number; z: number; s: number; r: number; k: Kind }
+interface Instance { x: number; y: number; z: number; s: number; r: number; k: Kind; tint: number }
 
 export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) => number, roadY: (x: number, z: number) => number, opts: { density?: number } = {}): THREE.Group {
   const group = new THREE.Group();
@@ -123,18 +153,18 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
     switch (code) {
       case LU.jungle: case LU.forest:
         p = (0.45 + n * 0.5) * near * view;
-        if (dRoad < 14) k = r < 0.45 ? 'bush' : r < 0.65 ? 'banana' : r < 0.78 ? 'palm' : r < 0.86 ? 'bamboo' : 'jungle';
-        else k = r < 0.08 ? 'palm' : r < 0.12 ? 'bamboo' : r < 0.26 ? 'bush' : r < 0.32 ? 'banana' : 'jungle';
-        if (view < 1 && k === 'jungle' && r < 0.6) k = 'bush';
+        if (dRoad < 14) k = r < 0.36 ? 'bush' : r < 0.56 ? 'banana' : r < 0.78 ? 'palm' : r < 0.86 ? 'bamboo' : 'mid';
+        else k = r < 0.2 ? 'palm' : r < 0.25 ? 'bamboo' : r < 0.36 ? 'bush' : r < 0.43 ? 'banana' : r < 0.72 ? 'mid' : 'jungle';
+        if (view < 1 && (k === 'jungle' || k === 'mid') && r < 0.6) k = r < 0.3 ? 'palm' : 'bush';
         break;
       case LU.farm:
         p = 0.45 * near;
         k = r < 0.6 ? 'rubber' : r < 0.8 ? 'palm' : 'banana'; break;
       case LU.residential:
         p = 0.22 * Math.max(near, 0.5);
-        k = r < 0.4 ? 'palm' : r < 0.65 ? 'banana' : r < 0.85 ? 'bush' : 'jungle'; break;
+        k = r < 0.5 ? 'palm' : r < 0.72 ? 'banana' : r < 0.88 ? 'bush' : 'mid'; break;
       case LU.grass: p = 0.06 * near; k = r < 0.5 ? 'palm' : 'bush'; break;
-      case LU.verge: p = dRoad < 12 ? 0.25 : 0.4; k = r < 0.45 ? 'bush' : r < 0.6 ? 'banana' : r < 0.75 ? 'palm' : 'jungle'; break;
+      case LU.verge: p = dRoad < 12 ? 0.25 : 0.4; k = r < 0.4 ? 'bush' : r < 0.58 ? 'banana' : r < 0.8 ? 'palm' : 'mid'; break;
       case LU.bare: p = 0.02; k = 'bush'; break;
       default: p = 0.05; k = 'bush';
     }
@@ -144,7 +174,7 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
     if (k === 'rubber') { fx = Math.round(px / 7) * 7; fz = Math.round(pz / 5) * 5; if (lu.clearance(fx, fz) < 3.5) continue; }
     const y = height(fx, fz);
     if (Number.isNaN(y) || y < 1.2) continue;
-    inst.push({ x: fx, y, z: fz, s: 0.75 + rnd() * 0.6, r: rnd() * Math.PI * 2, k });
+    inst.push({ x: fx, y, z: fz, s: 0.75 + rnd() * 0.6, r: rnd() * Math.PI * 2, k, tint: rnd() });
   }
 
   const vc = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -164,7 +194,8 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
   const leaf = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.45 });
   const trunk = palmTrunk();
   const geos: Record<string, { g: THREE.BufferGeometry; m: THREE.Material; kinds: Kind[] }> = {
-    jungle: { g: jungleTree(), m: vc, kinds: ['jungle'] },
+    jungle: { g: umbrellaTree(), m: vc, kinds: ['jungle'] },
+    mid: { g: midTree(), m: vc, kinds: ['mid'] },
     rubber: { g: rubberTree(), m: vc, kinds: ['rubber'] },
     bush: { g: bush(), m: vc, kinds: ['bush'] },
     bamboo: { g: bamboo(), m: vc, kinds: ['bamboo'] },
@@ -177,13 +208,18 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
   const CH = 300;
   const tiles = new Map<string, Instance[]>();
   for (const i of inst) { const key = `${Math.floor(i.x / CH)},${Math.floor(i.z / CH)}`; (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i); }
+  const tint = new THREE.Color();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const list of tiles.values()) {
     for (const { g, m, kinds } of Object.values(geos)) {
       const sel = list.filter((i) => kinds.includes(i.k));
       if (!sel.length) continue;
       const im = new THREE.InstancedMesh(g, m, sel.length);
-      sel.forEach((i, n) => { q.setFromAxisAngle(up, i.r); m4.compose(pos.set(i.x, i.y - 0.2, i.z), q, sc.setScalar(i.s)); im.setMatrixAt(n, m4); });
+      sel.forEach((i, n) => {
+        q.setFromAxisAngle(up, i.r); m4.compose(pos.set(i.x, i.y - 0.2, i.z), q, sc.setScalar(i.s)); im.setMatrixAt(n, m4);
+        const t = i.tint, l = 0.82 + t * 0.36;
+        im.setColorAt(n, tint.setRGB(l * (0.92 + t * 0.16), l, l * (1.06 - t * 0.2)));
+      });
       im.computeBoundingSphere();
       im.castShadow = m !== leaf; im.receiveShadow = false;
       group.add(im);

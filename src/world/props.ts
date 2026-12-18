@@ -42,14 +42,25 @@ function scooterGeometry(c: number): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
+/** San phra phum: ornate gold spirit house on a pillar, tiered roofs with tall finials, garlands and a red cloth. */
 function spiritHouseGeometry(): THREE.BufferGeometry {
+  const gold = 0xe2b33c, gold2 = 0xf5d36a, white = 0xf1ece0;
   const parts = [
-    colour(new THREE.CylinderGeometry(0.12, 0.14, 1.4, 6).translate(0, 0.7, 0), 0xe8e0cc),
-    colour(new THREE.BoxGeometry(0.9, 0.08, 0.9).translate(0, 1.42, 0), 0xd9b34a),
-    colour(new THREE.BoxGeometry(0.6, 0.55, 0.6).translate(0, 1.74, 0), 0xe7c35a),
-    colour(new THREE.ConeGeometry(0.55, 0.55, 4).rotateY(Math.PI / 4).translate(0, 2.28, 0), 0xc8372d),
-    colour(new THREE.ConeGeometry(0.08, 0.5, 4).translate(0, 2.75, 0), 0xf2cf5b),
-    colour(new THREE.BoxGeometry(0.22, 0.3, 0.05).translate(0, 1.7, 0.31), 0x5a2a14),
+    colour(new THREE.CylinderGeometry(0.16, 0.2, 1.35, 8).translate(0, 0.68, 0), white),
+    colour(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 8).translate(0, 1.3, 0), gold),
+    colour(new THREE.BoxGeometry(1.0, 0.1, 1.0).translate(0, 1.42, 0), gold2),
+    colour(new THREE.BoxGeometry(0.7, 0.6, 0.7).translate(0, 1.77, 0), gold),
+    colour(new THREE.BoxGeometry(0.3, 0.38, 0.04).translate(0, 1.72, 0.36), 0x6b1f12),            // doorway
+    // stacked roofs: three tiers, each a steep pyramid, getting smaller, with a tall spire on top
+    colour(new THREE.ConeGeometry(0.62, 0.45, 4).rotateY(Math.PI / 4).translate(0, 2.27, 0), gold2),
+    colour(new THREE.ConeGeometry(0.46, 0.42, 4).rotateY(Math.PI / 4).translate(0, 2.5, 0), gold),
+    colour(new THREE.ConeGeometry(0.3, 0.4, 4).rotateY(Math.PI / 4).translate(0, 2.72, 0), gold2),
+    colour(new THREE.ConeGeometry(0.06, 0.75, 6).translate(0, 3.2, 0), gold2),
+    // corner finials and the red cloth tied round the pillar, orange garland, offerings tray
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => colour(new THREE.ConeGeometry(0.04, 0.3, 4).translate(x * 0.43, 2.2, z * 0.43), gold2)),
+    colour(new THREE.CylinderGeometry(0.21, 0.23, 0.22, 8).translate(0, 1.05, 0), 0xd0262b),
+    colour(new THREE.TorusGeometry(0.36, 0.05, 4, 10).rotateX(Math.PI / 2).translate(0, 1.5, 0), 0xff9a1a),
+    colour(new THREE.BoxGeometry(0.5, 0.08, 0.3).translate(0, 1.5, 0.62), 0xd0262b),
   ];
   return mergeGeometries(parts)!;
 }

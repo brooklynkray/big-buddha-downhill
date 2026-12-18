@@ -41,9 +41,25 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   const near = data.near.layer;
   const tmp = new THREE.Color();
 
+  // town mask on a 20 m grid: which ground near the road is in Chalong (concrete forecourts, not lawns)
+  const TM = 20, tmW = Math.ceil((near.nx * near.cell) / TM) + 1, tmH = Math.ceil((near.nz * near.cell) / TM) + 1;
+  const townMask = new Uint8Array(tmW * tmH);
+  for (let j = 0; j < tmH; j++) for (let i = 0; i < tmW; i++) {
+    const x = near.x0 + i * TM, z = near.z0 + j * TM;
+    if (lu.distToRoad(x, z) > 45) continue;
+    if (route.project(new THREE.Vector3(x, 0, z)).s > 4330) townMask[j * tmW + i] = 1;
+  }
+  const inTown = (x: number, z: number) => townMask[Math.round((z - near.z0) / TM) * tmW + Math.round((x - near.x0) / TM)] === 1;
+  const FORECOURT = C(0xb7b1a5), FORECOURT2 = C(0x9d978b);
   const colourNear = (x: number, y: number, z: number, slope: number, out: THREE.Color) => {
     const n = fbm(x / 40, z / 40);
     const code = lu.at(x, z);
+    if (code !== LU.mainRoad && inTown(x, z) && lu.distToRoad(x, z) < 24 && code !== LU.water) {
+      // poured-concrete forecourts and pavement in front of the shops, patched and stained
+      out.copy(FORECOURT).lerp(FORECOURT2, fbm(x / 6, z / 6) * 0.8);
+      if (lu.distToRoad(x, z) > 18) out.lerp(PAL.grass, (lu.distToRoad(x, z) - 18) / 6 * 0.6);
+      return;
+    }
     switch (code) {
       case LU.residential: out.copy(PAL.resid).lerp(PAL.grass, n * 0.6); break;
       case LU.farm: out.copy(PAL.farm).lerp(PAL.grass, n * 0.4); break;

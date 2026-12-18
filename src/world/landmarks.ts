@@ -130,7 +130,7 @@ export function buildLandmarks(d: GameData, route: Route) {
       const item = { p: new THREE.Vector3(x, y + 0.05, z), yaw: (k % 2 ? 0 : Math.PI) + (k % 5) * 0.03 };
       if (k % 4 < 2) tuks[k % 4].push(item); else cars[k % 3].push(item);
     }
-    const tukCols: [number, number][] = [[0xd7261e, 0xffd400], [0xffc400, 0x1e5bd7], [0xe0218a, 0x24d0ff], [0x1fa34a, 0xffffff]];
+    const tukCols: [number, number][] = [[0xd7261e, 0xffd400], [0x1e5bd7, 0xffffff], [0x7ed321, 0x1e5bd7], [0xffc400, 0xd7261e]]; // red, blue, lime, yellow as in the reference photos
     tukCols.forEach(([a, b], i) => tuks[i].length && group.add(instanced(tukTukGeometry(a, b), VEHICLE_MAT, tuks[i])));
     [0xf2f2f2, 0x222222, 0xb5b9bd].forEach((c, i) => cars[i].length && group.add(instanced(carGeometry(c), VEHICLE_MAT, cars[i])));
     // tuk tuk rank right by the start line

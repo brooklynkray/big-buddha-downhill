@@ -6,7 +6,8 @@ import type { Route } from '../core/route';
 import { wall, shopfront, roofTiles, metalRoof, concrete, sign } from './textures';
 
 const STOREY = 3.2;
-const WALL_TINTS = [0xf3efe6, 0xefe2c4, 0xf2dc96, 0xe8c4b6, 0xc3d6e0, 0xd3e5cc, 0xf6f6f2, 0xe9d7b0];
+const WALL_TINTS = [0xfaf4e6, 0xf7e7bf, 0xf9dc8c, 0xf2c6b0, 0xcfe2ec, 0xdcefcf, 0xffffff, 0xf3dcae, 0xf6d0d6, 0xe6efa8];
+const AWNINGS = [0x1f6fbf, 0xd8312b, 0x2f8f55, 0xf2a71b, 0xe9e9e9, 0x7a3fa0];
 export const SHOP_SIGNS: [string, string, string, string?][] = [
   ['ร้านอาหาร', '#c8102e', '#fff', 'THAI FOOD'], ['ร้านกาแฟ', '#4a2c1a', '#f5deb3', 'COFFEE'], ['ซ่อมรถ', '#1f4fa0', '#fff', 'MOTORBIKE REPAIR'],
   ['ร้านขายยา', '#0a8a4a', '#fff', 'PHARMACY'], ['MASSAGE', '#7a2e8c', '#ffe9ff', 'นวดแผนไทย'], ['เช่ารถ', '#ff8c00', '#111', 'BIKE RENTAL'],
@@ -50,12 +51,13 @@ function quad(b: Bin, a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, e: T
   const i = b.pos.length / 3;
   for (const v of [a, c, d, e]) { b.pos.push(v.x, v.y, v.z); b.col.push(col.r, col.g, col.b); }
   b.uv.push(...uv);
-  b.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  // wound so the face points out of a CCW (in x,-z) footprint, which is the side you see from the street
+  b.idx.push(i, i + 2, i + 1, i, i + 3, i + 2);
 }
 function tri(b: Bin, a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, uv: number[], col: THREE.Color) {
   const i = b.pos.length / 3;
   for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(col.r, col.g, col.b); }
-  b.uv.push(...uv); b.idx.push(i, i + 1, i + 2);
+  b.uv.push(...uv); b.idx.push(i, i + 2, i + 1);
 }
 function toMesh(b: Bin, m: THREE.Material) {
   const g = new THREE.BufferGeometry();
@@ -71,7 +73,17 @@ export interface BuildingInfo { poly: [number, number][]; base: number; top: num
 
 export function buildBuildings(list: Building[], route: Route, height: (x: number, z: number) => number, opts: { townFrom: number; skipNear?: { x: number; z: number; r: number }[] }) {
   const group = new THREE.Group();
-  const walls = bin(), shops = bin(), tiles = bin(), metal = bin(), flat = bin();
+  const walls = bin(), shops = bin(), tiles = bin(), metal = bin(), flat = bin(), awn = bin(), plain = bin();
+  const boxQ = (c: THREE.Vector3, ax: THREE.Vector3, ay: THREE.Vector3, az: THREE.Vector3, colr: THREE.Color) => {
+    // box from centre and three half-axis vectors (5 visible faces)
+    const P = (i: number, j: number, k: number) => c.clone().addScaledVector(ax, i).addScaledVector(ay, j).addScaledVector(az, k);
+    const u = [0, 0, 1, 0, 1, 1, 0, 1];
+    quad(plain, P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), u, colr);
+    quad(plain, P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), u, colr);
+    quad(plain, P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1), u, colr);
+    quad(plain, P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), u, colr);
+    quad(plain, P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), u, colr);
+  };
   const signs: THREE.Mesh[] = [];
   const info: BuildingInfo[] = [];
   const col = new THREE.Color(), white = new THREE.Color(1, 1, 1);
@@ -103,16 +115,40 @@ export function buildBuildings(list: Building[], route: Route, height: (x: numbe
       // open-sided shelter: just a roof on posts (posts omitted)
     } else {
       let along = 0;
+      const flatRoof = shop || area > 600 || b.type === 'commercial' || b.type === 'retail';
+      const parapet = flatRoof ? 0.9 : 0;
+      const variant = Math.floor(r() * 4);
+      const awnCol = new THREE.Color(AWNINGS[Math.floor(r() * AWNINGS.length)]);
       for (let i = 0; i < poly.length; i++) {
         const [x1, z1] = poly[i], [x2, z2] = poly[(i + 1) % poly.length];
         const L = Math.hypot(x2 - x1, z2 - z1);
         const u0 = along / 4, u1 = (along + L) / 4; along += L;
-        if (shop) {
+        const nx = (z2 - z1) / (L || 1), nz = -(x2 - x1) / (L || 1);
+        // is this wall the shop's front? (faces the race road)
+        let front = false;
+        if (shop && L > 2.5) {
+          const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, m = route.project(v(mx, 0, mz), pr.s, 60), rp = route.pointAt(m.s);
+          const dx = rp.x - mx, dz = rp.z - mz, dl = Math.hypot(dx, dz) || 1;
+          front = (dx * nx + dz * nz) / dl > 0.45 && m.dist < 40;
+        }
+        if (front) {
           const gTop = groundMax + STOREY;
-          quad(shops, v(x1, base, z1), v(x2, base, z2), v(x2, gTop, z2), v(x1, gTop, z1), [u0, 0, u1, 0, u1, 1, u0, 1], white);
-          quad(walls, v(x1, gTop, z1), v(x2, gTop, z2), v(x2, top, z2), v(x1, top, z1), [u0, 0, u1, 0, u1, (top - gTop) / STOREY, u0, (top - gTop) / STOREY], col);
+          const v0 = variant / 4 + 0.002, v1 = (variant + 1) / 4 - 0.002;
+          quad(shops, v(x1, base, z1), v(x2, base, z2), v(x2, gTop, z2), v(x1, gTop, z1), [-u0, 1 - v1, -u1, 1 - v1, -u1, 1 - v0, -u0, 1 - v0], white); // u runs right-to-left along a CCW edge seen from outside
+          quad(walls, v(x1, gTop, z1), v(x2, gTop, z2), v(x2, top + parapet, z2), v(x1, top + parapet, z1), [u0, 0, u1, 0, u1, (top + parapet - gTop) / STOREY, u0, (top + parapet - gTop) / STOREY], col);
+          // sloping metal awning over the pavement
+          const out = 1.9, yA = gTop - 0.25, yB = gTop - 0.85;
+          quad(awn, v(x1, yA, z1), v(x2, yA, z2), v(x2 + nx * out, yB, z2 + nz * out), v(x1 + nx * out, yB, z1 + nz * out), [0, 0, L / 2, 0, L / 2, 1, 0, 1], awnCol);
+          // air-con units on the upper floors
+          for (let f = 1; f < levels; f++) for (let k = 0; k < Math.floor(L / 4); k++) {
+            if (r() < 0.45) continue;
+            const t = (k + 0.5 + (r() - 0.5) * 0.4) / Math.floor(L / 4);
+            const cx2 = x1 + (x2 - x1) * t + nx * 0.2, cz2 = z1 + (z2 - z1) * t + nz * 0.2;
+            const yy = groundMax + f * STOREY + 0.8;
+            boxQ(v(cx2, yy, cz2), v((x2 - x1) / L * 0.42, 0, (z2 - z1) / L * 0.42), v(0, 0.3, 0), v(nx * 0.2, 0, nz * 0.2), new THREE.Color(0xeeeeea));
+          }
         } else {
-          quad(walls, v(x1, base, z1), v(x2, base, z2), v(x2, top, z2), v(x1, top, z1), [u0, (base - groundMax) / STOREY, u1, (base - groundMax) / STOREY, u1, levels, u0, levels], col);
+          quad(walls, v(x1, base, z1), v(x2, base, z2), v(x2, top + parapet, z2), v(x1, top + parapet, z1), [u0, (base - groundMax) / STOREY, u1, (base - groundMax) / STOREY, u1, levels + parapet / STOREY, u0, levels + parapet / STOREY], col);
         }
       }
     }
@@ -178,12 +214,13 @@ export function buildBuildings(list: Building[], route: Route, height: (x: numbe
     info.push({ poly, base, top, shop, s: pr.s, lateral: pr.lateral });
   }
   const wallMat = new THREE.MeshLambertMaterial({ map: wall('#f4f2ec', 3), vertexColors: true });
-  const shopMat = new THREE.MeshLambertMaterial({ map: shopfront(2), vertexColors: true });
-  shopMat.map!.wrapS = THREE.RepeatWrapping;
+  const shopMat = new THREE.MeshLambertMaterial({ map: shopfront(), vertexColors: true });
+  const awnMat = new THREE.MeshLambertMaterial({ map: metalRoof('#e8e8e8'), vertexColors: true, side: THREE.DoubleSide });
+  const plainMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const tileMat = new THREE.MeshLambertMaterial({ map: roofTiles(), vertexColors: true, side: THREE.DoubleSide });
   const metalMat = new THREE.MeshLambertMaterial({ map: metalRoof('#d8d8d8'), vertexColors: true, side: THREE.DoubleSide });
   const flatMat = new THREE.MeshLambertMaterial({ map: concrete(), vertexColors: true });
-  for (const [b, m] of [[walls, wallMat], [shops, shopMat], [tiles, tileMat], [metal, metalMat], [flat, flatMat]] as const) if (b.pos.length) group.add(toMesh(b, m));
+  for (const [b, m] of [[walls, wallMat], [shops, shopMat], [tiles, tileMat], [metal, metalMat], [flat, flatMat], [awn, awnMat], [plain, plainMat]] as const) if (b.pos.length) group.add(toMesh(b, m));
   for (const s of signs) group.add(s);
   void mergeGeometries;
   return { group, info };

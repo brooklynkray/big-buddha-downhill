@@ -29,9 +29,9 @@ function emblemTexture(): THREE.CanvasTexture {
 
 export function buildBigBuddha(): THREE.Group {
   const g = new THREE.Group();
-  const marbleM = new THREE.MeshStandardMaterial({ map: tileTex(marble(), 6, 6), roughness: 0.55, metalness: 0.0, color: 0xf4f6f8 });
-  const marbleFine = new THREE.MeshStandardMaterial({ map: tileTex(marble(), 3, 3), roughness: 0.55, color: 0xf4f6f8 });
-  const robeM = new THREE.MeshStandardMaterial({ map: tileTex(robe(), 3, 3), roughness: 0.6, color: 0xf0f2f4 });
+  const marbleM = new THREE.MeshStandardMaterial({ map: tileTex(marble(), 6, 6), roughness: 0.42, metalness: 0.0, color: 0xffffff, emissive: 0x3a3c40 });
+  const marbleFine = new THREE.MeshStandardMaterial({ map: tileTex(marble(), 3, 3), roughness: 0.42, color: 0xffffff, emissive: 0x3a3c40 });
+  const robeM = new THREE.MeshStandardMaterial({ map: tileTex(robe(), 3, 3), roughness: 0.48, color: 0xffffff, emissive: 0x36383c });
   const greyM = new THREE.MeshStandardMaterial({ map: tileTex(concrete(), 8, 2), roughness: 0.9, color: 0xb9b6ae });
   const greenRoof = new THREE.MeshLambertMaterial({ map: tileTex(metalRoof('#3f8f5a'), 30, 1), side: THREE.DoubleSide });
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
@@ -41,7 +41,7 @@ export function buildBigBuddha(): THREE.Group {
   // --- podium: wide terrace, colonnaded drum, slab
   add(new THREE.CylinderGeometry(26, 27, 2, 40), greyM, 0, 1, 0);
   add(new THREE.CylinderGeometry(27.6, 27.6, 0.9, 40, 1, true), greenRoof, 0, 2.3, 0);
-  add(new THREE.CylinderGeometry(15.5, 15.5, 6, 32), new THREE.MeshStandardMaterial({ color: 0x5b5a55, roughness: 1 }), 0, 5, 0);
+  add(new THREE.CylinderGeometry(15.5, 15.5, 6, 32), new THREE.MeshStandardMaterial({ color: 0xd8d4cb, roughness: 0.9 }), 0, 5, 0);
   for (let i = 0; i < 28; i++) {
     const a = (i / 28) * Math.PI * 2;
     add(new THREE.CylinderGeometry(0.75, 0.75, 6, 8), greyM, Math.cos(a) * 18.5, 5, Math.sin(a) * 18.5);

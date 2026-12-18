@@ -14,22 +14,27 @@ const wheel = (r: number, w: number, x: number, y: number, z: number) => col(new
 
 export const VEHICLE_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
-/** Phuket tuk tuk: small 4-wheel cab-over truck, open passenger box with a roof and benches, loud paint. */
+/**
+ * Phuket tuk tuk: a small boxy four-wheel van (not the three-wheel Bangkok kind). Closed roof, painted side panels,
+ * big open window bays with pillars, side benches inside, loud paint and a trim stripe; usually red, blue, lime or yellow.
+ */
 export function tukTukGeometry(body: number, trim: number): THREE.BufferGeometry {
+  const dark = 0x1d2228;
   const parts = [
-    wheel(0.3, 0.2, -0.72, 0.3, 1.05), wheel(0.3, 0.2, 0.72, 0.3, 1.05), wheel(0.3, 0.2, -0.72, 0.3, -1.1), wheel(0.3, 0.2, 0.72, 0.3, -1.1),
-    box(1.5, 0.35, 3.6, 0, 0.55, 0, 0x2a2a2a),                 // chassis
-    box(1.45, 1.25, 1.05, 0, 1.25, 1.25, body),                // cab
-    box(1.3, 0.55, 0.06, 0, 1.55, 1.78, 0x223344),             // windscreen
-    box(1.46, 0.18, 1.07, 0, 0.62, 1.25, trim),                // bumper stripe
-    box(0.22, 0.12, 0.05, -0.5, 0.95, 1.79, 0xfff4c0), box(0.22, 0.12, 0.05, 0.5, 0.95, 1.79, 0xfff4c0),
-    box(1.5, 0.5, 2.3, 0, 0.98, -0.6, body),                   // rear tub
-    box(1.52, 0.1, 2.32, 0, 1.24, -0.6, trim),
-    box(1.5, 0.08, 2.5, 0, 2.15, -0.55, body),                 // roof
-    box(1.52, 0.18, 2.52, 0, 2.05, -0.55, trim),
-    ...[-0.7, 0.7].flatMap((x) => [box(0.06, 0.9, 0.06, x, 1.65, -1.75, 0xcccccc), box(0.06, 0.9, 0.06, x, 1.65, 0.55, 0xcccccc)]),
-    box(0.35, 0.35, 2.1, -0.52, 1.35, -0.6, 0x7a1f1f), box(0.35, 0.35, 2.1, 0.52, 1.35, -0.6, 0x7a1f1f), // benches
-    box(1.3, 0.04, 0.04, 0, 2.0, -1.8, 0xff3cf0), box(1.3, 0.04, 0.04, 0, 2.0, 0.6, 0x37f0ff),             // disco strips
+    wheel(0.3, 0.2, -0.74, 0.3, 1.15), wheel(0.3, 0.2, 0.74, 0.3, 1.15), wheel(0.3, 0.2, -0.74, 0.3, -1.15), wheel(0.3, 0.2, 0.74, 0.3, -1.15),
+    box(1.5, 0.3, 3.7, 0, 0.5, 0, 0x2a2a2a),                       // chassis
+    box(1.56, 0.75, 3.7, 0, 1.0, 0, body),                         // lower body all round
+    box(1.58, 0.12, 3.72, 0, 1.3, 0, trim),                        // trim stripe
+    box(1.4, 0.9, 3.4, 0, 1.75, -0.05, dark),                      // dark cabin interior seen through the open bays
+    box(1.3, 0.6, 0.06, 0, 1.75, 1.83, 0x3a4c5a),                  // windscreen
+    box(1.6, 0.14, 3.8, 0, 2.27, -0.02, body),                     // flat roof
+    box(1.62, 0.1, 3.82, 0, 2.17, -0.02, trim),
+    // window pillars down each side
+    ...[-0.78, 0.78].flatMap((x) => [1.7, 0.6, -0.5, -1.6].map((z) => box(0.06, 0.9, 0.12, x, 1.75, z, body))),
+    box(1.56, 0.9, 0.08, 0, 1.75, 1.8, body), box(1.56, 0.3, 0.08, 0, 2.05, -1.83, body),     // front frame, rear header
+    box(0.25, 0.14, 0.05, -0.52, 0.95, 1.86, 0xfff4c0), box(0.25, 0.14, 0.05, 0.52, 0.95, 1.86, 0xfff4c0),
+    box(1.5, 0.08, 0.05, 0, 0.75, 1.86, 0xbbbbbb),                 // bumper
+    box(0.8, 0.12, 0.06, 0, 2.38, 1.6, 0xffffff),                  // roof sign
   ];
   return mergeGeometries(parts)!;
 }
