@@ -37,8 +37,9 @@ function applyQuality() {
   scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
 }
 
+const loadedQuality = settings.quality;
 const data = await loadGameData();
-const world = buildWorld(data);
+const world = buildWorld(data, { density: settings.quality === 'low' ? 0.5 : 1 });
 const { scene, route } = world;
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
 applyQuality();
@@ -119,7 +120,7 @@ function titleMenu() {
     { label: 'Ride', ok: () => newRace() },
     { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
   ], `<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
@@ -154,7 +155,7 @@ function pauseMenu() {
     { label: 'Carry on', ok: () => { overlay.hide(); phase = 'race'; } },
     { label: 'Restart', ok: () => newRace() },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
     { label: 'Quit to title', ok: () => titleMenu() },
   ]);
 }

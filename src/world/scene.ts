@@ -25,7 +25,7 @@ const PAL = {
   bare: C(0xb0663b), verge: C(0x9c7c50), concrete: C(0x8e8b82), water: C(0x3a7d8f), sand: C(0xd8c79b), rock: C(0x8a6d4f),
 };
 
-export function buildWorld(data: GameData): World {
+export function buildWorld(data: GameData, opts: { density?: number } = {}): World {
   const scene = new THREE.Scene();
   scene.background = HORIZON.clone();
   scene.fog = new THREE.Fog(HORIZON.clone(), 180, 4200);
@@ -94,7 +94,7 @@ export function buildWorld(data: GameData): World {
   const kickers = placeKickers(route, shortcuts, (x, z) => groundHeight(data, x, z));
   scene.add(kickerMeshes(kickers, (x, z) => groundHeight(data, x, z)));
   const roadY = (x: number, z: number) => { const pr = route.project(new THREE.Vector3(x, 0, z)); return route.pointAt(pr.s).y; };
-  const veg = buildVegetation(lu, (x, z) => groundHeight(data, x, z), roadY);
+  const veg = buildVegetation(lu, (x, z) => groundHeight(data, x, z), roadY, { density: opts.density ?? 1 });
   scene.add(veg);
   console.log('vegetation instances', veg.userData.count);
 
