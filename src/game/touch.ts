@@ -53,40 +53,63 @@ export function setupTouch() {
     pad.querySelectorAll<HTMLElement>('.tb').forEach((el) => el.classList.toggle('on', held.has(el.dataset.b as ButtonId) && el.dataset.b !== 'stick'));
     stickEl.classList.toggle('on', touch.stick);
   };
-  const hit = (x: number, y: number) => {
+  const hit = (x: number, y: number): ButtonId | null => {
     const el = document.elementFromPoint(x, y) as HTMLElement | null;
-    return (el?.closest('.tb') as HTMLElement | null)?.dataset.b as ButtonId | undefined ?? null;
+    const b = (el?.closest('.tb') as HTMLElement | null)?.dataset.b as ButtonId | undefined;
+    if (b) return b;
+    // a thumb that lands near the stick (left part of the screen, lower down) still grabs it
+    const r = stickEl.getBoundingClientRect();
+    return x < r.right + r.width * 0.6 && y > r.top - r.height * 0.6 ? 'stick' : null;
   };
-  pad.addEventListener('pointerdown', (e) => {
-    const b = hit(e.clientX, e.clientY);
-    if (!b) return;
-    e.preventDefault();
-    pad.setPointerCapture(e.pointerId);
-    if (b === 'stick') { stickFinger = e.pointerId; moveStick(e.clientX, e.clientY); refresh(); return; }
-    fingers.set(e.pointerId, b);
+  const start = (id: number, x: number, y: number) => {
+    const b = hit(x, y);
+    if (!b) return false;
+    if (b === 'stick') { if (stickFinger < 0) { stickFinger = id; moveStick(x, y); refresh(); } return true; }
+    fingers.set(id, b);
     if (b === 'bump' || b === 'pause') touch[b] = true;
     refresh();
-  });
-  pad.addEventListener('pointermove', (e) => {
-    if (e.pointerId === stickFinger) { moveStick(e.clientX, e.clientY); refresh(); return; }
-    if (!fingers.has(e.pointerId)) return;
-    const b = hit(e.clientX, e.clientY);
-    if (b !== fingers.get(e.pointerId) && b !== 'stick') {
-      fingers.set(e.pointerId, b);
+    return true;
+  };
+  const move = (id: number, x: number, y: number) => {
+    if (id === stickFinger) { moveStick(x, y); refresh(); return; }
+    if (!fingers.has(id)) return;
+    const b = hit(x, y);
+    if (b !== fingers.get(id) && b !== 'stick') {
+      fingers.set(id, b);
       if (b === 'bump') touch.bump = true;
       refresh();
     }
-  });
-  // release on every way a finger can leave: lifted anywhere, cancelled, capture lost; and drop all on rotate or app switch
-  const end = (e: PointerEvent) => {
-    if (e.pointerId === stickFinger) { releaseStick(); refresh(); }
-    else if (fingers.delete(e.pointerId)) refresh();
   };
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, end as EventListener);
-  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, end as EventListener, true);
+  const end = (id: number) => {
+    if (id === stickFinger) { releaseStick(); refresh(); }
+    else if (fingers.delete(id)) refresh();
+  };
+  // iPhones and iPads: plain touch events, which every version of iOS Safari delivers reliably. (The old pointer
+  // capture code worked in Chrome but left the stick dead on some iPhones.) Other touch screens use pointer events.
+  if ('ontouchstart' in window) {
+    const each = (e: TouchEvent, f: (t: Touch) => void) => { for (let i = 0; i < e.changedTouches.length; i++) f(e.changedTouches[i]); };
+    pad.addEventListener('touchstart', (e) => {
+      if (!pad.classList.contains('riding')) return;
+      let used = false;
+      each(e, (t) => { used = start(t.identifier, t.clientX, t.clientY) || used; });
+      if (used) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchstart', (e) => {
+      // touches that miss the buttons land on the page; still let them grab the stick
+      if (!pad.classList.contains('riding') || pad.contains(e.target as Node)) return;
+      let used = false;
+      each(e, (t) => { if (hit(t.clientX, t.clientY) === 'stick') used = start(t.identifier, t.clientX, t.clientY) || used; });
+      if (used) e.preventDefault();
+    }, { passive: false });
+    addEventListener('touchmove', (e) => each(e, (t) => move(t.identifier, t.clientX, t.clientY)), { capture: true, passive: true });
+    for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, (e) => each(e as TouchEvent, (t) => end(t.identifier)), true);
+  } else {
+    pad.addEventListener('pointerdown', (e) => { if (start(e.pointerId, e.clientX, e.clientY)) e.preventDefault(); });
+    addEventListener('pointermove', (e) => move(e.pointerId, e.clientX, e.clientY), true);
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => end((e as PointerEvent).pointerId), true);
+  }
   const clearAll = () => { fingers.clear(); releaseStick(); refresh(); };
   addEventListener('touchend', (e) => { if (e.touches.length === 0) clearAll(); }, true);
-  addEventListener('touchcancel', clearAll, true);
   addEventListener('blur', clearAll);
   addEventListener('orientationchange', clearAll);
   document.addEventListener('visibilitychange', clearAll);
