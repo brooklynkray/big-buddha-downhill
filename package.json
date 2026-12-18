@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "play": "vite build && vite preview --port 4173 --open",
-    "play:lan": "vite build && vite preview --port 4173 --host"
+    "play:lan": "vite build && vite preview --port 4173 --host",
+    "deploy": "bash tools/deploy.sh"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -8,12 +8,13 @@ import { wall, shopfront, roofTiles, metalRoof, concrete, sign } from './texture
 const STOREY = 3.2;
 const WALL_TINTS = [0xfaf4e6, 0xf7e7bf, 0xf9dc8c, 0xf2c6b0, 0xcfe2ec, 0xdcefcf, 0xffffff, 0xf3dcae, 0xf6d0d6, 0xe6efa8];
 const AWNINGS = [0x1f6fbf, 0xd8312b, 0x2f8f55, 0xf2a71b, 0xe9e9e9, 0x7a3fa0];
+// Placeholder signs for now: generic Thai shop types, not the real businesses on Chao Fa West Road (see README roadmap).
 export const SHOP_SIGNS: [string, string, string, string?][] = [
   ['ร้านอาหาร', '#c8102e', '#fff', 'THAI FOOD'], ['ร้านกาแฟ', '#4a2c1a', '#f5deb3', 'COFFEE'], ['ซ่อมรถ', '#1f4fa0', '#fff', 'MOTORBIKE REPAIR'],
   ['ร้านขายยา', '#0a8a4a', '#fff', 'PHARMACY'], ['MASSAGE', '#7a2e8c', '#ffe9ff', 'นวดแผนไทย'], ['เช่ารถ', '#ff8c00', '#111', 'BIKE RENTAL'],
   ['LAUNDRY', '#2a9fd6', '#fff', 'ซักรีด'], ['ร้านตัดผม', '#1a1a1a', '#ffd400', 'BARBER'], ['TATTOO', '#111', '#e33', 'สัก'],
   ['ข้าวมันไก่', '#ffd400', '#c00', 'CHICKEN RICE'], ['ก๋วยเตี๋ยว', '#d62d20', '#fff', 'NOODLES'], ['ร้านทอง', '#b8860b', '#fff', 'GOLD'],
-  ['วัสดุก่อสร้าง', '#0b5394', '#fff', 'HARDWARE'], ['MUAY THAI', '#000', '#ff6600', 'มวยไทย'], ['คลินิก', '#e6f2ff', '#0b5394', 'CLINIC'],
+  ['วัสดุก่อสร้าง', '#0b5394', '#fff', 'HARDWARE'], ['คลินิก', '#e6f2ff', '#0b5394', 'CLINIC'],
 ];
 
 function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
