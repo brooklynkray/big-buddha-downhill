@@ -31,7 +31,8 @@ export function setupTouch() {
   document.body.appendChild(pad);
 
   const fingers = new Map<number, ButtonId | null>();
-  let stickFinger = -1, sx = 0, sy = 0;
+  // null when free. Finger ids can be any number: iPad Safari gives negative ones, so -1 cannot mean "none".
+  let stickFinger: number | null = null, sx = 0, sy = 0;
   const stickEl = pad.querySelector<HTMLElement>('.tb-stick')!, knob = stickEl.querySelector<HTMLElement>('.knob')!;
   const moveStick = (x: number, y: number) => {
     const r = stickEl.getBoundingClientRect(), R = r.width / 2;
@@ -40,7 +41,7 @@ export function setupTouch() {
     sx = dx; sy = dy;
     knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
   };
-  const releaseStick = () => { stickFinger = -1; sx = sy = 0; knob.style.transform = ''; };
+  const releaseStick = () => { stickFinger = null; sx = sy = 0; knob.style.transform = ''; };
   const refresh = () => {
     const held = new Set(fingers.values());
     for (const b of BUTTONS) {
@@ -49,7 +50,7 @@ export function setupTouch() {
       touch[b.id] = held.has(b.id);
     }
     const dz = (v: number) => Math.abs(v) < 0.18 ? 0 : Math.sign(v) * (Math.abs(v) - 0.18) / 0.82;
-    touch.stick = stickFinger >= 0; touch.stickX = dz(sx); touch.stickY = dz(sy);
+    touch.stick = stickFinger !== null; touch.stickX = dz(sx); touch.stickY = dz(sy);
     pad.querySelectorAll<HTMLElement>('.tb').forEach((el) => el.classList.toggle('on', held.has(el.dataset.b as ButtonId) && el.dataset.b !== 'stick'));
     stickEl.classList.toggle('on', touch.stick);
   };
@@ -64,7 +65,7 @@ export function setupTouch() {
   const start = (id: number, x: number, y: number) => {
     const b = hit(x, y);
     if (!b) return false;
-    if (b === 'stick') { if (stickFinger < 0) { stickFinger = id; moveStick(x, y); refresh(); } return true; }
+    if (b === 'stick') { if (stickFinger === null) { stickFinger = id; moveStick(x, y); refresh(); } return true; }
     fingers.set(id, b);
     if (b === 'bump' || b === 'pause') touch[b] = true;
     refresh();
