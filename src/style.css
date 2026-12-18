@@ -14,3 +14,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hud-sub { position: absolute; top: calc(34% + 104px); width: 100%; text-align: center; font: italic 700 26px 'Trebuchet MS', sans-serif; transition: opacity .2s; }
 .dbg { position: fixed; bottom: 8px; left: 8px; color: #fff; font: 12px monospace; white-space: pre; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .hud-toast { position: absolute; bottom: 70px; width: 100%; text-align: center; font: italic 700 20px 'Trebuchet MS', sans-serif; color: #fff; transition: opacity .4s; opacity: 0; }
+.ov { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 0 6vh 5vw; box-sizing: border-box; background: linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.2) 45%, rgba(0,0,0,0) 70%); color: #fff; z-index: 5; }
+.ov-box { text-align: left; min-width: 420px; max-width: 46vw; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.7); }
+.ov-title { font: italic 900 60px/1 'Trebuchet MS', sans-serif; color: #ffd400; -webkit-text-stroke: 2px #000; letter-spacing: 1px; }
+.ov-sub { font: italic 700 20px/1.6 'Trebuchet MS', sans-serif; margin-bottom: 16px; }
+.ov-items { display: inline-flex; flex-direction: column; gap: 6px; }
+.ov-item { font: italic 800 26px 'Trebuchet MS', sans-serif; padding: 4px 26px; transform: skewX(-12deg); background: rgba(0,0,0,.45); cursor: pointer; display: flex; justify-content: space-between; gap: 30px; }
+.ov-item.sel { background: linear-gradient(90deg, #ffd400, #ff6a00); color: #111; text-shadow: none; }
+.ov-val { font-weight: 700; }
+.ov-help { margin-top: 14px; font: 14px 'Trebuchet MS', sans-serif; opacity: .8; }
+.ov-table { margin: 6px 0 14px; border-collapse: collapse; font: italic 700 22px 'Trebuchet MS', sans-serif; background: rgba(0,0,0,.45); }
+.ov-table td { padding: 3px 18px; text-align: left; }
+.ov-table tr.me { color: #ffd400; }
+.ov-best { font: italic 700 18px 'Trebuchet MS', sans-serif; margin-bottom: 12px; color: #ffd400; }
+.hud-place { position: absolute; top: 60px; left: 18px; font: italic 900 34px/1 'Trebuchet MS', sans-serif; color: #fff; }
+.hud-place small { font-size: 18px; color: #ffd400; }

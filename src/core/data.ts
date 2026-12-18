@@ -95,3 +95,26 @@ export function flattenPoly(grid: HeightGrid, poly: [number, number][], h: numbe
     grid.h[k] = grid.h[k] * (1 - t) + h * t;
   }
 }
+
+/** Carve a track into the grid: inside halfW the ground follows the track's own heights, then blends out. */
+export function carveTrack(grid: HeightGrid, pts: { x: number; y: number; z: number }[], halfW: number, blend = 8) {
+  const { x0, z0, nx, nz, cell } = grid.layer;
+  const R = halfW + blend;
+  const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+  const i0 = Math.max(0, Math.floor((Math.min(...xs) - R - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) + R - x0) / cell));
+  const j0 = Math.max(0, Math.floor((Math.min(...zs) - R - z0) / cell)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) + R - z0) / cell));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const px = x0 + i * cell, pz = z0 + j * cell;
+    let best = Infinity, by = 0;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
+      if (d < best) { best = d; by = a.y + (b.y - a.y) * t; }
+    }
+    if (best > R) continue;
+    let t = best <= halfW ? 1 : 1 - (best - halfW) / blend; t = t * t * (3 - 2 * t);
+    const k = j * nx + i;
+    grid.h[k] = grid.h[k] * (1 - t) + by * t;
+  }
+}

@@ -42,3 +42,28 @@ export function readControls(): Controls {
   pressed.clear();
   return { steer, pedal, brake, tuck, bump, pause, restart, confirm };
 }
+
+// Menu navigation (edge-triggered): arrows / WASD / d-pad / stick, Enter / A to confirm, Esc / B to go back.
+const navQ: string[] = [];
+addEventListener('keydown', (e) => {
+  const m: Record<string, string> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' };
+  if (m[e.code] && !e.repeat) navQ.push(m[e.code]);
+});
+let navPrev: boolean[] = [];
+let stickHeld = false;
+export function readNav(): string[] {
+  const out = navQ.splice(0);
+  const pad = navigator.getGamepads?.().find((g) => g && g.connected);
+  if (pad) {
+    const b = pad.buttons.map((x) => x.pressed);
+    const edge = (i: number) => b[i] && !navPrev[i];
+    if (edge(12)) out.push('up'); if (edge(13)) out.push('down'); if (edge(14)) out.push('left'); if (edge(15)) out.push('right');
+    if (edge(0)) out.push('ok'); if (edge(1)) out.push('back'); if (edge(9)) out.push('ok');
+    const ay = pad.axes[1] ?? 0, ax = pad.axes[0] ?? 0;
+    if (!stickHeld && Math.abs(ay) > 0.6) out.push(ay < 0 ? 'up' : 'down');
+    if (!stickHeld && Math.abs(ax) > 0.6) out.push(ax < 0 ? 'left' : 'right');
+    stickHeld = Math.abs(ay) > 0.4 || Math.abs(ax) > 0.4;
+    navPrev = b;
+  }
+  return out;
+}

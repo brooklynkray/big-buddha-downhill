@@ -53,7 +53,25 @@ export class LanduseMap {
   }
 
   readonly roadDist: Float32Array;
-  readonly anyRoadDist: Float32Array;
+  anyRoadDist: Float32Array;
+
+  /** Paint an extra track (shortcut) as side road so trees and props keep off it. */
+  addTrack(pts: { x: number; z: number }[], width: number) {
+    for (let k = 0; k < pts.length - 1; k++) {
+      const a = pts[k], b = pts[k + 1], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (this.res * 0.5));
+      for (let m = 0; m <= n; m++) {
+        const x = a.x + ((b.x - a.x) * m) / n, z = a.z + ((b.z - a.z) * m) / n;
+        const r = Math.ceil(width / 2 / this.res);
+        const ci = Math.floor((x - this.x0) / this.res), cj = Math.floor((z - this.z0) / this.res);
+        for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+          const i = ci + di, j = cj + dj;
+          if (i < 0 || j < 0 || i >= this.w || j >= this.h || Math.hypot(di, dj) * this.res > width / 2) continue;
+          if (this.code[j * this.w + i] !== LU.mainRoad) this.code[j * this.w + i] = LU.sideRoad;
+        }
+      }
+    }
+    this.anyRoadDist = chamfer(this.code, this.w, this.h, (v) => v === LU.mainRoad || v === LU.sideRoad || v === LU.building, this.res);
+  }
 
   /** Metres to the race road centre strip. */
   distToRoad(x: number, z: number): number {

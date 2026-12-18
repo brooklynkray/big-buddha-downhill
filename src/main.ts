@@ -2,117 +2,237 @@ import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
 import { FlyCam } from './core/flycam';
-import { Bike, type Ground } from './game/bike';
-import { readControls } from './game/input';
+import { readControls, readNav, type Controls } from './game/input';
 import { ChaseCam } from './game/chasecam';
 import { Hud, fmtTime } from './game/hud';
-import { buildRider, poseRider } from './models/rider';
 import { drive } from './game/ai';
 import { Music } from './audio/music';
 import { Sfx } from './audio/sfx';
+import { Obstacles, RIVALS, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
+import { Overlay, resultsTable } from './game/menu';
+import { BUDDHA_PLATFORM } from './world/landmarks';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// ---- settings (remembered)
+const settings = {
+  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? 'high')) as 'high' | 'low',
+  rivals: localStorage.getItem('bbd-rivals') !== '0',
+  track: Number(localStorage.getItem('bbd-track') ?? 0),
+  music: localStorage.getItem('bbd-muted') !== '1',
+};
+const saveSettings = () => {
+  localStorage.setItem('bbd-quality', settings.quality); localStorage.setItem('bbd-rivals', settings.rivals ? '1' : '0');
+  localStorage.setItem('bbd-track', String(settings.track)); localStorage.setItem('bbd-muted', settings.music ? '0' : '1');
+};
+function applyQuality() {
+  renderer.setPixelRatio(settings.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.8);
+  renderer.shadowMap.enabled = settings.quality === 'high';
+  scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+}
 
 const data = await loadGameData();
 const world = buildWorld(data);
 const { scene, route } = world;
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
+applyQuality();
 
-const ground: Ground = {
-  height: (x, z) => groundHeight(data, x, z),
-  onRoad: (() => {
-    let hint = -1;
-    return (x: number, z: number) => {
-      const p = route.project(new THREE.Vector3(x, 0, z), hint);
-      hint = p.s;
-      return { lateral: p.lateral, s: p.s, halfWidth: route.width / 2 };
-    };
-  })(),
-};
+// ---- riders
+const H = (x: number, z: number) => world.height(x, z);
+const player = makeRider('You', { jersey: 0xffc400, pants: 0x222222, helmet: 0xff5a00, frame: 0x1677ff, accent: 0xff2d55 }, route, world.shortcuts, H);
+const rivals: Rider[] = RIVALS.map((r) => makeRider(r.name, r.colours, route, world.shortcuts, H, r.style));
+for (const r of [player, ...rivals]) scene.add(r.model.root);
+let riders: Rider[] = [player];
 
-const player = new Bike();
-const model = buildRider({ jersey: 0xffc400, pants: 0x222222, helmet: 0xff5a00, frame: 0x1677ff, accent: 0xff2d55 });
-scene.add(model.root);
+// ---- static obstacles: power poles, guard rails, building footprints
+const obstacles = new Obstacles();
+for (const p of world.props.poles) obstacles.addCircle(p.x, p.z, 0.3);
+for (const r of world.props.rails) obstacles.addSeg(r.a.x, r.a.z, r.b.x, r.b.z);
+for (const b of world.buildings) obstacles.addPoly(b.poly);
+
 const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
 fly.enabled = params.has('fly');
 const hud = new Hud(route);
+const overlay = new Overlay();
+overlay.hide();
 
 // ---- audio: starts on the first key press or click (browser autoplay rules)
 let audio: { ctx: AudioContext; music: Music; sfx: Sfx } | null = null;
-const savedTrack = Number(localStorage.getItem('bbd-track') ?? 0);
-let muted = localStorage.getItem('bbd-muted') === '1';
 function startAudio() {
   if (audio || params.has('shot')) return;
   const ctx = new AudioContext();
   const master = ctx.createGain(); master.connect(ctx.destination);
   audio = { ctx, music: new Music(ctx, master), sfx: new Sfx(ctx, master) };
-  audio.music.setVolume(muted ? 0 : 0.55);
-  audio.music.play(savedTrack);
-  hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}  ·  N next track  ·  M mute`);
+  audio.music.setVolume(settings.music ? 0.55 : 0);
+  audio.music.play(settings.track);
 }
 addEventListener('keydown', (e) => {
   startAudio();
   if (!audio) return;
-  if (e.code === 'KeyM') { muted = !muted; localStorage.setItem('bbd-muted', muted ? '1' : '0'); audio.music.setVolume(muted ? 0 : 0.55); hud.toast(muted ? 'Music off' : 'Music on'); }
-  if (e.code === 'KeyN') { audio.music.next(); localStorage.setItem('bbd-track', String(audio.music.index)); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
+  if (e.code === 'KeyM') { settings.music = !settings.music; saveSettings(); audio.music.setVolume(settings.music ? 0.55 : 0); hud.toast(settings.music ? 'Music on' : 'Music off'); }
+  if (e.code === 'KeyN') { audio.music.next(); settings.track = audio.music.index; saveSettings(); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
 });
 addEventListener('pointerdown', startAudio);
+const TRACKS = ['Chalong Sunset · Afro house', 'Nakkerd Hill · UK drill'];
 
-function placeAt(s: number, bike: Bike, lateral = 0) {
-  const p = route.pointAt(s), t = route.tangentAt(s), r = route.rightAt(s);
-  p.addScaledVector(r, lateral);
+function placeAt(r: Rider, s: number, lateral = 0) {
+  const p = route.pointAt(s), t = route.tangentAt(s), rt = route.rightAt(s);
+  p.addScaledVector(rt, lateral);
   p.y = groundHeight(data, p.x, p.z);
-  bike.place(p, Math.atan2(t.x, t.z));
+  r.bike.place(p, Math.atan2(t.x, t.z));
+  r.ground.reset(); r.ground.onRoad(p.x, p.z); r.bike.s = s;
+  r.cut = null; r.finished = undefined;
 }
 
-type Phase = 'countdown' | 'race' | 'finished';
-let phase: Phase = 'countdown';
+type Phase = 'menu' | 'countdown' | 'race' | 'paused' | 'finished';
+let phase: Phase = 'menu';
 let clock = 0, raceTime = 0;
 const startS = Number(params.get('s') ?? 4);
-const best = Number(localStorage.getItem('bbd-best') ?? 0);
+const bestKey = () => (settings.rivals ? 'bbd-best' : 'bbd-best-tt');
+const getBest = () => Number(localStorage.getItem(bestKey()) ?? 0) || null;
 
-function reset() {
-  placeAt(startS, player);
+function newRace() {
+  riders = settings.rivals ? [player, ...rivals] : [player];
+  for (const r of rivals) r.model.root.visible = settings.rivals;
+  // grid: two abreast, the player at the back on the left
+  const grid = [[startS, -1.6], [startS, 1.6], [startS + 5, -1.6], [startS + 5, 1.6], [startS + 10, -1.6], [startS + 10, 1.6]];
+  placeAt(player, grid[0][0], params.has('s') ? 0 : grid[0][1]);
+  rivals.forEach((r, i) => placeAt(r, grid[i + 1][0], grid[i + 1][1]));
   chase.snap();
+  overlay.hide(); hud.setVisible(true);
   phase = params.has('s') || params.has('shot') ? 'race' : 'countdown';
   clock = 0; raceTime = 0;
 }
-reset();
+
+// ---- menus
+function titleMenu() {
+  phase = 'menu'; hud.setVisible(false);
+  const best = Number(localStorage.getItem('bbd-best') ?? 0), bestTT = Number(localStorage.getItem('bbd-best-tt') ?? 0);
+  overlay.show('BIG BUDDHA DOWNHILL', `Phuket · Big Buddha to Chalong · 5.8 km · 360 m drop${best ? ` · best race ${fmtTime(best)}` : ''}${bestTT ? ` · best solo ${fmtTime(bestTT)}` : ''}`, [
+    { label: 'Ride', ok: () => newRace() },
+    { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
+    { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Controls', ok: () => controlsScreen() },
+  ]);
+}
+function cycleMusic(d: number) {
+  // Off -> track 0 -> track 1 -> Off
+  const states = [-1, 0, 1];
+  const cur = settings.music ? settings.track : -1;
+  const next = states[(states.indexOf(cur) + d + states.length) % states.length];
+  settings.music = next >= 0; if (next >= 0) settings.track = next;
+  saveSettings(); startAudio();
+  if (audio) { audio.music.setVolume(settings.music ? 0.55 : 0); if (settings.music && audio.music.index !== settings.track) audio.music.play(settings.track); }
+}
+function toggleQuality() { settings.quality = settings.quality === 'high' ? 'low' : 'high'; saveSettings(); applyQuality(); }
+function controlsScreen() {
+  overlay.show('CONTROLS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.8">
+    Steer <b>A D / ← →</b> · left stick<br>Pedal <b>W / ↑</b> · RT or Ⓐ &nbsp; Brake <b>S / ↓</b> · LT or Ⓑ<br>
+    Tuck <b>Shift</b> · bumpers &nbsp; Barge <b>Space</b> · Ⓧ<br>Restart <b>R</b> · Back &nbsp; Pause <b>Esc</b> · Start<br>
+    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
+}
+function pauseMenu() {
+  phase = 'paused';
+  overlay.show('PAUSED', fmtTime(raceTime), [
+    { label: 'Carry on', ok: () => { overlay.hide(); phase = 'race'; } },
+    { label: 'Restart', ok: () => newRace() },
+    { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
+    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High' : 'Low (laptops)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Quit to title', ok: () => titleMenu() },
+  ]);
+}
+function resultsScreen() {
+  const best = getBest();
+  const isBest = !best || raceTime < best;
+  if (isBest) localStorage.setItem(bestKey(), String(raceTime));
+  const rows = riders.map((r) => ({ name: r.name, time: r.finished ?? null, me: r === player, dnfS: route.length - r.bike.s }))
+    .sort((a, b) => (a.time ?? 1e9 + (a.dnfS ?? 0)) - (b.time ?? 1e9 + (b.dnfS ?? 0)));
+  const place = rows.findIndex((r) => r.me) + 1;
+  const title = settings.rivals ? (place === 1 ? 'YOU WIN!' : `${ordinal(place)} PLACE`) : 'FINISH!';
+  overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, [
+    { label: 'Ride again', ok: () => newRace() },
+    { label: 'Title', ok: () => titleMenu() },
+  ], resultsTable(rows, isBest ? raceTime : best));
+}
+const ordinal = (n: number) => `${n}${n === 1 ? 'ST' : n === 2 ? 'ND' : n === 3 ? 'RD' : 'TH'}`;
+
+// ---- shot / view / fly modes skip the menu
+const freeze = params.has('shot');
+const view = params.get('view');
+let viewCam: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+if (view) {
+  const pl = world.landmarks.find((l, i) => l.kind === view || String(i) === view || l.name === view);
+  if (pl) viewCam = pl.camera;
+}
+Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
+if (params.has('s') || params.has('shot') || fly.enabled) newRace(); else titleMenu();
+if (view) hud.setVisible(false);
+if (params.has('menu')) titleMenu();
 if (fly.enabled) {
   const p = route.pointAt(startS), t = route.tangentAt(startS);
   camera.position.set(p.x - t.x * 40, p.y + 25, p.z - t.z * 40);
   fly.lookAt(route.pointAt(startS + 80));
 }
 
-const freeze = params.has('shot');
-// ?view=<kind or index>: frame a landmark camera for screenshots
-const view = params.get('view');
-let viewCam: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
-if (view) {
-  const pl = world.landmarks.find((l, i) => l.kind === view || String(i) === view || l.name === view);
-  if (pl) viewCam = pl.camera;
-  hud.setVisible(false);
-}
-Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
 const FIXED = 1 / 120;
-let acc = 0, last = performance.now();
+const NONE: Controls = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
+let acc = 0, last = performance.now(), menuT = 0;
+const bb = data.world.landmarks.find((l) => l.kind === 'big_buddha');
+
+function stepRace(dt: number, c: Controls) {
+  acc += dt;
+  while (acc >= FIXED) {
+    const controls = riders.map((r) => {
+      if (r === player) {
+        if (phase === 'countdown') return { ...c, pedal: 0, steer: 0, bump: false };
+        if (r.finished !== undefined) return { ...NONE, brake: 0.6 };
+        return c;
+      }
+      if (phase === 'countdown') return NONE;
+      if (r.finished !== undefined) return { ...NONE, brake: 0.5 };
+      return aiControls(r, route, world.shortcuts, r.bike.s - player.bike.s);
+    });
+    riders.forEach((r, i) => {
+      r.tuck = controls[i].tuck;
+      r.bike.step(FIXED, controls[i], r.ground);
+      const hit = obstacles.resolve(r.bike);
+      if (hit > 9 && r.bike.crashed <= 0) { r.bike.crashed = 1.6; if (r === player) audio?.sfx.crash(); }
+      else if (hit > 3 && r === player) audio?.sfx.thump(hit / 12);
+    });
+    riderContacts(riders, controls, FIXED, (a, b) => { if (a === player || b === player) audio?.sfx.thump(0.6); });
+    for (const r of riders) {
+      if (r.finished === undefined && phase === 'race' && r.bike.s >= route.length - 3) r.finished = raceTime;
+      const pr = route.project(r.bike.pos, r.bike.s);
+      if ((pr.dist > 70 && !r.ground.inCut()) || Number.isNaN(r.bike.pos.y)) placeAt(r, pr.s);
+    }
+    acc -= FIXED;
+  }
+}
 
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   const c = readControls();
-  if (c.restart) reset();
-
+  const nav = readNav();
   clock += dt;
+
+  if (phase === 'menu' || phase === 'paused' || (phase === 'finished' && overlay.open)) {
+    overlay.nav(nav);
+    if (phase === 'paused' && c.pause) { overlay.hide(); phase = 'race'; }
+  } else {
+    if (c.restart) newRace();
+    if (c.pause && phase === 'race') pauseMenu();
+  }
+
   if (phase === 'countdown') {
     const n = 3 - Math.floor(clock);
     hud.show(n > 0 ? String(n) : 'GO!', n > 0 ? 'Big Buddha → Chalong' : '');
@@ -122,34 +242,41 @@ function frame(now: number) {
     raceTime += dt;
   }
 
-  if (!freeze && !fly.enabled) {
-    acc += dt;
-    while (acc >= FIXED) {
-      const cc = phase === 'countdown' ? { ...c, pedal: 0, steer: 0 } : phase === 'finished' ? { ...c, pedal: 0, brake: 0.6, steer: 0 } : c;
-      player.step(FIXED, cc, ground);
-      acc -= FIXED;
-    }
-    // stray too far into the jungle: put back on the road
-    const pr = route.project(player.pos, player.s);
-    if (pr.dist > 70 || Number.isNaN(player.pos.y)) placeAt(pr.s, player);
-    if (phase === 'race' && player.s >= route.length - 3) {
-      phase = 'finished'; clock = 0;
-      const isBest = !best || raceTime < best;
-      if (isBest) localStorage.setItem('bbd-best', String(raceTime));
-      hud.show('FINISH!', `${fmtTime(raceTime)}${isBest ? '  · new best!' : `  · best ${fmtTime(best)}`}  · R to ride again`);
-    }
+  if (!freeze && !fly.enabled && (phase === 'countdown' || phase === 'race' || phase === 'finished')) stepRace(dt, c);
+  if (phase === 'race' && player.finished !== undefined) {
+    phase = 'finished'; clock = 0; hud.show('FINISH!', fmtTime(player.finished));
+    setTimeout(() => { if (phase === 'finished') { hud.show(''); resultsScreen(); } }, 2200);
   }
+  if (player.bike.cleanLanding > 0) { hud.toast(`Clean landing · ${player.bike.cleanLanding.toFixed(1)} s air`); player.bike.cleanLanding = 0; }
 
   if (audio) {
-    audio.sfx.update(dt, player.speed, player.onGround, player.offRoad, c.pedal > 0);
-    if (player.lastLanding > 4) { audio.sfx.thump(player.lastLanding / 12); player.lastLanding = 0; }
+    const b = player.bike;
+    const racing = phase !== 'menu';
+    audio.sfx.update(dt, racing ? b.speed : 0, b.onGround, b.offRoad, c.pedal > 0);
+    if (b.lastLanding > 4) { audio.sfx.thump(b.lastLanding / 12); b.lastLanding = 0; }
   }
-  poseRider(model, player.yaw, player.lean, player.pitch, player.wheelSpin, player.pedalPhase, c.tuck);
-  model.root.position.copy(player.pos);
+  for (const r of riders) updateModel(r);
+
   if (viewCam) { camera.position.copy(viewCam.from); camera.lookAt(viewCam.to); camera.fov = 60; camera.updateProjectionMatrix(); }
-  else if (fly.enabled) fly.update(dt); else chase.update(dt, player, (x, z) => groundHeight(data, x, z));
-  world.update(dt, camera, fly.enabled ? camera.position : player.pos);
-  hud.update({ speed: player.speed, time: raceTime, s: player.s, dots: [{ x: player.pos.x, z: player.pos.z, me: true }] });
+  else if (phase === 'menu' && bb) {
+    // slow orbit around the Big Buddha behind the title menu
+    menuT += dt * 0.05;
+    const a = 1.4 + Math.sin(menuT) * 0.9;
+    camera.position.set(bb.x + Math.sin(a) * 95, BUDDHA_PLATFORM + 22, bb.z + Math.cos(a) * 95);
+    camera.lookAt(bb.x, BUDDHA_PLATFORM + 24, bb.z); camera.fov = 55; camera.updateProjectionMatrix();
+  } else if (fly.enabled) fly.update(dt);
+  else chase.update(dt, player.bike, (x, z) => groundHeight(data, x, z));
+  world.update(dt, camera, fly.enabled || phase === 'menu' ? camera.position : player.bike.pos);
+
+  if (phase !== 'menu') {
+    const order = [...riders].sort((a, b) => (a.finished ?? 1e9) - (b.finished ?? 1e9) || b.bike.s - a.bike.s);
+    const place = order.indexOf(player) + 1;
+    hud.update({
+      speed: player.bike.speed, time: raceTime, s: player.bike.s,
+      dots: [...rivals.filter(() => settings.rivals).map((r) => ({ x: r.bike.pos.x, z: r.bike.pos.z, me: false })), { x: player.bike.pos.x, z: player.bike.pos.z, me: true }],
+      place: settings.rivals ? `P${place} / ${riders.length} · ${Math.max(0, (route.length - player.bike.s) / 1000).toFixed(2)} km to go` : undefined,
+    });
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -158,27 +285,44 @@ requestAnimationFrame(frame);
 // test hooks for headless checks
 Object.assign(window, { __renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) });
 Object.assign(window, {
-  __state: { ready: true, length: route.length },
-  __game: { player, route, step: (sec: number, ctl: Partial<ReturnType<typeof readControls>> = {}) => {
-    const base = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false, ...ctl };
-    for (let t = 0; t < sec; t += FIXED) player.step(FIXED, base, ground);
-    return { s: player.s, speed: player.speed, y: player.pos.y, air: !player.onGround };
+  __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
+  __game: {
+    player: player.bike, route, riders, kickers: world.kickers, ground: player.ground,
+    phase: () => phase,
+    step: (sec: number, ctl: Partial<Controls> = {}) => {
+      const base = { ...NONE, ...ctl };
+      for (let t = 0; t < sec; t += FIXED) player.bike.step(FIXED, base, player.ground);
+      const b = player.bike;
+      return { s: b.s, speed: b.speed, y: b.pos.y, air: !b.onGround };
+    },
+    /** Ride the whole course on autopilot (optionally against rivals), in simulated time. */
+    autoride: (maxSec = 900, withRivals = false, cuts = false) => {
+      settings.rivals = withRivals; newRace(); phase = 'race';
+      let t = 0, vmax = 0, airs = 0, airMax = 0, off = 0, crashes = 0, wasAir = false, wasCrash = false;
+      const style = { skill: 1, aggression: cuts ? 0.9 : 0.0, lineOffset: 0, cornerSpeed: 9 };
+      player.ai = style;
+      while (t < maxSec && riders.some((r) => r.finished === undefined)) {
+        raceTime = t;
+        const ctl = cuts ? aiControls(player, route, world.shortcuts, 0) : drive(player.bike, route, style);
+        // reuse the race step but with the autopilot as the player's controls
+        acc = FIXED; stepRace(0, ctl);
+        const b = player.bike;
+        if (player.finished === undefined) {
+          vmax = Math.max(vmax, b.speed);
+          if (!b.onGround && !wasAir) airs++;
+          if (!b.onGround) airMax = Math.max(airMax, b.airTime);
+          if (b.crashed > 0 && !wasCrash) crashes++;
+          wasAir = !b.onGround; wasCrash = b.crashed > 0;
+          if (b.offRoad > 0.5) off += FIXED;
+        }
+        t += FIXED;
+        if (player.finished !== undefined && !withRivals) break;
+      }
+      player.ai = undefined;
+      return {
+        time: player.finished ?? t, finished: player.finished !== undefined, vmaxKmh: vmax * 3.6, airs, airMax, offRoadSec: off, crashes,
+        field: riders.map((r) => ({ name: r.name, time: r.finished ?? null, s: Math.round(r.bike.s) })),
+      };
+    },
   },
-  autoride: (maxSec = 900) => {
-    placeAt(4, player);
-    let t = 0, vmax = 0, airs = 0, airMax = 0, off = 0, crashes = 0, wasAir = false, wasCrash = false;
-    const style = { skill: 1, aggression: 0.5, lineOffset: 0, cornerSpeed: 9 };
-    while (t < maxSec && player.s < route.length - 3) {
-      player.step(FIXED, drive(player, route, style), ground);
-      t += FIXED; vmax = Math.max(vmax, player.speed);
-      if (!player.onGround && !wasAir) airs++;
-      if (!player.onGround) airMax = Math.max(airMax, player.airTime);
-      if (player.crashed > 0 && !wasCrash) crashes++;
-      wasAir = !player.onGround; wasCrash = player.crashed > 0;
-      if (player.offRoad > 0.5) off += FIXED;
-      const pr = route.project(player.pos, player.s);
-      if (pr.dist > 70) placeAt(pr.s, player);
-    }
-    return { time: t, finished: player.s >= route.length - 3, s: player.s, vmaxKmh: vmax * 3.6, airs, airMax, offRoadSec: off, crashes };
-  } },
 });

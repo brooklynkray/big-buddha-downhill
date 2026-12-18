@@ -21,6 +21,7 @@ export class Bike {
   crashed = 0;                        // seconds left in a wipe-out
   s = 0;                              // distance along the route
   lastLanding = 0;                    // impact speed of last landing
+  cleanLanding = 0;                   // air time of the last clean landing (for the HUD), 0 once read
   readonly fwd = new THREE.Vector3();
   readonly right = new THREE.Vector3();
   stats = { gravity: 1.5, pedalTop: 18, pedalAccel: 6, drag: 0.0030, tuckDrag: 0.0019, grip: 11, turn: 2.6, topClamp: 33 };
@@ -104,11 +105,15 @@ export class Bike {
       this.vel.y -= G * dt;
       this.pos.y += this.vel.y * dt;
       if (this.pos.y <= hNew) {
-        this.lastLanding = -this.vel.y;
+        // impact = vertical speed relative to the slope under the wheels (landing on a downslope is smooth)
+        const hA = ground.height(this.pos.x + nf.x, this.pos.z + nf.z), hB = ground.height(this.pos.x - nf.x, this.pos.z - nf.z);
+        const slopeVy = ((hA - hB) / 2) * vf;
+        this.lastLanding = Math.max(0, slopeVy - this.vel.y);
         this.pos.y = hNew; this.onGround = true;
-        // hard landings scrub speed; huge ones crash you
-        if (this.lastLanding > 11) { this.crashed = 1.6; }
-        else if (this.lastLanding > 6) { this.vel.multiplyScalar(0.85); }
+        // hard landings scrub speed; huge ones crash you; clean ones after real air give a kick
+        if (this.lastLanding > 12) { this.crashed = 1.6; }
+        else if (this.lastLanding > 8) { this.vel.multiplyScalar(0.85); }
+        else if (this.airTime > 0.45 && Math.abs(this.lean) < 0.3) { this.vel.x += nf.x * 1.5; this.vel.z += nf.z * 1.5; this.cleanLanding = this.airTime; }
         this.vel.y = 0;
       }
     }

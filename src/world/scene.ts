@@ -11,10 +11,11 @@ import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
 import { buildBuildings, type BuildingInfo } from './buildings';
 import { buildProps, type PropsResult } from './props';
-import { prepareTerrain, buildLandmarks, landmarkSkip, type Placed } from './landmarks';
+import { prepareTerrain, buildLandmarks, landmarkSkip, billboard, type Placed } from './landmarks';
+import { findShortcuts, carveShortcuts, placeKickers, kickerMeshes, kickerHeight, type Shortcut, type Kicker } from '../game/track';
 
 export interface World {
-  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[];
+  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[]; shortcuts: Shortcut[]; kickers: Kicker[]; height(x: number, z: number): number;
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3): void;
 }
 
@@ -34,6 +35,9 @@ export function buildWorld(data: GameData): World {
   prepareTerrain(data);
   const route = new Route(data.route);
   const lu = new LanduseMap(data, route);
+  const shortcuts = findShortcuts(data, route, lu);
+  carveShortcuts(data, lu, shortcuts);
+  console.log('shortcuts', shortcuts.map((c) => `${Math.round(c.a)}-${Math.round(c.b)} (${Math.round(c.route.length)} m)`).join(', '));
   const near = data.near.layer;
   const tmp = new THREE.Color();
 
@@ -77,6 +81,18 @@ export function buildWorld(data: GameData): World {
   dirtMat.polygonOffset = true; dirtMat.polygonOffsetFactor = -1;
   scene.add(buildSideRoads(data.world.roads, (x, z) => groundHeight(data, x, z), roadWidth, sideMat, dirtMat));
 
+  for (const c of shortcuts) {
+    scene.add(buildRoadRibbon(c.route, c.route.width, 0.08, 2, dirtMat));
+    // wooden arrow board at the entrance, on the side the chute leaves from
+    const t = route.tangentAt(c.a), dir = c.route.tangentAt(1);
+    const side = Math.sign(route.rightAt(c.a).x * dir.x + route.rightAt(c.a).z * dir.z) || 1;
+    const sp = route.pointAt(c.a - 22).addScaledVector(route.rightAt(c.a - 22), side * (route.width / 2 + 1.2));
+    sp.y = groundHeight(data, sp.x, sp.z);
+    const b = billboard(side > 0 ? 'ทางลัด  SHORTCUT  ➜' : '⬅  SHORTCUT  ทางลัด', { bg: '#7a4a1e', fg: '#ffe9b0' }, 3.2, 0.9, 1.4);
+    b.position.copy(sp); b.rotation.y = Math.atan2(-t.x, -t.z); scene.add(b);
+  }
+  const kickers = placeKickers(route, shortcuts, (x, z) => groundHeight(data, x, z));
+  scene.add(kickerMeshes(kickers, (x, z) => groundHeight(data, x, z)));
   const roadY = (x: number, z: number) => { const pr = route.project(new THREE.Vector3(x, 0, z)); return route.pointAt(pr.s).y; };
   const veg = buildVegetation(lu, (x, z) => groundHeight(data, x, z), roadY);
   scene.add(veg);
@@ -86,6 +102,11 @@ export function buildWorld(data: GameData): World {
   scene.add(bld.group);
   const lms = buildLandmarks(data, route);
   scene.add(lms.group);
+  shortcuts.forEach((c, i) => {
+    const m = c.route.pointAt(c.route.length * 0.5), a = c.route.pointAt(0), t = c.route.tangentAt(c.route.length * 0.5);
+    lms.placed.push({ kind: `shortcut${i}`, name: `Shortcut ${i + 1}`, s: c.a, pos: m,
+      camera: { from: new THREE.Vector3(a.x - t.x * 12 + t.z * 14, a.y + 12, a.z - t.z * 12 - t.x * 14), to: m.clone() } });
+  });
   const props = buildProps(route, lu, (x, z) => groundHeight(data, x, z), { townFrom: 4300 });
   scene.add(props.group);
 
@@ -94,7 +115,8 @@ export function buildWorld(data: GameData): World {
   scene.add(water);
 
   return {
-    scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed,
+    scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers,
+    height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
     update(_dt, _camera, focus) {
       sun.position.set(focus.x - 300 * -0.45 * -1, focus.y + 400, focus.z + 300);
       sun.position.copy(focus).add(new THREE.Vector3(-0.45, 0.62, 0.64).multiplyScalar(400));
