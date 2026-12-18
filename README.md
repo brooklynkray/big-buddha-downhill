@@ -56,8 +56,10 @@ Tips:
 
 | Real | Not real yet |
 |---|---|
-| The road itself, its bends and its gradient (OpenStreetMap + Copernicus elevation data) | Most shop fronts and signs: generic placeholders |
+| The road itself, its bends and its gradient (OpenStreetMap + Copernicus elevation data) | Shop fronts OpenStreetMap knows nothing about: these still get a generic Thai shop sign |
 | Where the landmarks are: Big Buddha car park, elephant camps, Tiger Park, ATV places, rabbit cafe, cafes, 7-Eleven and Mini Big C spots | What those places look like close up: lookalike blockouts, original signs, no real logos |
+| About 60 more real roadside places at their mapped spots: the Chalong Bay viewpoint and other lookouts, the zipline, Mountain Breeze, Noi's, the reggae bar, Greek Kitchen and its flower mural, the art shops, pharmacies, laundries, food shops, guest houses and more. A building OpenStreetMap says is a pharmacy gets a pharmacy sign, and so on | Their real look: they're simple stalls and shop fronts with plain lettering (real names for independent places, generic signs for chains) |
+| Brown tourist signs on the way down, with true distances to Chalong and back up to the Big Buddha | |
 | Building footprints from OpenStreetMap | Building detail, colours and signage of individual buildings |
 | The Big Buddha's pose, emblem and setting, modelled from photos | Fine detail of the statue's face and robe |
 

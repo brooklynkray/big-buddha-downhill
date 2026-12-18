@@ -10,12 +10,13 @@ import { asphalt, groundDetail } from './textures';
 import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
 import { buildBuildings, type BuildingInfo } from './buildings';
+import { buildPois, poiBuildingSigns } from './pois';
 import { buildProps, type PropsResult } from './props';
 import { prepareTerrain, buildLandmarks, landmarkSkip, billboard, type Placed } from './landmarks';
 import { findShortcuts, carveShortcuts, placeKickers, kickerMeshes, kickerHeight, type Shortcut, type Kicker } from '../game/track';
 
 export interface World {
-  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[]; shortcuts: Shortcut[]; kickers: Kicker[]; height(x: number, z: number): number;
+  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[]; shortcuts: Shortcut[]; kickers: Kicker[]; places: { cat: string; name: string; s: number; pos: THREE.Vector3 }[]; placeFootprints: [number, number][][]; height(x: number, z: number): number;
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3): void;
 }
 
@@ -114,8 +115,13 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   scene.add(veg);
   console.log('vegetation instances', veg.userData.count);
 
-  const bld = buildBuildings(data.world.buildings, route, (x, z) => groundHeight(data, x, z), { townFrom: 4300, skipNear: landmarkSkip(data, route) });
+  const pois = data.world.pois ?? [];
+  const tagged = poiBuildingSigns(pois, data.world.buildings);
+  const bld = buildBuildings(data.world.buildings, route, (x, z) => groundHeight(data, x, z), { townFrom: 4300, skipNear: landmarkSkip(data, route), signs: tagged.signs });
   scene.add(bld.group);
+  const places = buildPois(pois, tagged.attached, route, (x, z) => groundHeight(data, x, z), data.world.buildings);
+  scene.add(places.group);
+  console.log('real places', places.placed.length, 'standalone,', tagged.attached.size, 'in buildings,', tagged.signs.size, 'signed buildings');
   const lms = buildLandmarks(data, route);
   scene.add(lms.group);
   shortcuts.forEach((c, i) => {
@@ -131,7 +137,7 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   scene.add(water);
 
   return {
-    scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers,
+    scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
     update(_dt, _camera, focus) {
       sun.position.set(focus.x - 300 * -0.45 * -1, focus.y + 400, focus.z + 300);

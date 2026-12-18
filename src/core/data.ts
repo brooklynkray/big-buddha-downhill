@@ -8,9 +8,12 @@ export interface TerrainMeta {
 }
 export interface RouteData { width: number; length: number; points: [number, number, number, number][] }
 export interface Landmark { kind: string; name: string; osm: string; x: number; z: number; s: number; offset: number; side: number; poly?: [number, number][] }
+/** A real roadside place from OSM, drawn by category. */
+export interface Poi { cat: string; name: string | null; osm: string; cuisine: string | null; x: number; z: number; s: number; offset: number; side: number }
 export interface Building { poly: [number, number][]; levels: number | null; type: string | null; name: string | null; shop: string | null; amenity: string | null; d: number }
 export interface WorldData {
   landmarks: Landmark[];
+  pois: Poi[];
   buildings: Building[];
   landuse: { kind: string; poly: [number, number][] }[];
   roads: { kind: string; name: string | null; lanes: string | null; pts: [number, number][] }[];

@@ -23,7 +23,7 @@ def main(argv):
                "finish_h": float(ry[-1]), "drop_m": float(ry[0] - ry[-1]),
                "near_grid": [res["near"]["nx"], res["near"]["nz"]], "far_grid": [res["far"]["nx"], res["far"]["nz"]],
                "landmarks": [(l["kind"], l["name"], l["s"], l["offset"]) for l in w["landmarks"]],
-               "buildings": len(w["buildings"]), "landuse": len(w["landuse"]),
+               "pois": [(q["cat"], q["name"], q["s"], q["offset"]) for q in w["pois"]], "buildings": len(w["buildings"]), "landuse": len(w["landuse"]),
                "roads": len(w["roads"]), "power": len(w["power"])}
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "summary.json").write_text(json.dumps(summary, indent=1))

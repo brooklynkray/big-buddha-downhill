@@ -40,7 +40,7 @@ export function billboard(text: string, o: { bg: string; fg: string; sub?: strin
   return g;
 }
 
-function sala(w: number, d: number, h: number, roofMat: THREE.Material): THREE.Group {
+export function sala(w: number, d: number, h: number, roofMat: THREE.Material): THREE.Group {
   // open Thai pavilion: posts + steep hipped roof
   const g = new THREE.Group();
   const wood = lam({ color: 0x6b4a2e });

@@ -59,6 +59,7 @@ const obstacles = new Obstacles();
 for (const p of world.props.poles) obstacles.addCircle(p.x, p.z, 0.3);
 for (const r of world.props.rails) obstacles.addSeg(r.a.x, r.a.z, r.b.x, r.b.z);
 for (const b of world.buildings) obstacles.addPoly(b.poly);
+for (const f of world.placeFootprints) obstacles.addPoly(f);
 
 const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
@@ -210,7 +211,7 @@ else if (camP?.length === 4) {
   viewCam = { from: p0.clone().addScaledVector(r, -side * 2).setY(p0.y + up), to: p1.setY(p1.y + 3) };
 }
 if (camP) hud.setVisible(false);
-Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
+Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })), __places: world.places.map((p) => ({ cat: p.cat, name: p.name, s: Math.round(p.s), x: +p.pos.x.toFixed(1), y: +p.pos.y.toFixed(1), z: +p.pos.z.toFixed(1) })) });
 if (params.has('s') || params.has('shot') || fly.enabled) newRace(); else titleMenu();
 if (view || camP) hud.setVisible(false);
 if (params.has('menu')) titleMenu();

@@ -19,6 +19,41 @@ LANDMARK_RULES = [
     ("big_c", ("Mini Big C", "Mini BigC", "Big C Mini"), ("node", "way")),
 ]
 NEAR_ROUTE_M = 220.0
+POI_NEAR_M = 48.0
+
+# Every other mapped roadside place becomes a "poi" the game draws by category. Mapped from OSM tags only.
+POI_SKIP = {"waste_basket", "waste_disposal", "toilets", "vending_machine", "bench", "parking", "motorcycle_parking",
+            "bicycle_parking", "recycling", "drinking_water", "atm", "telephone", "post_box"}
+
+
+def poi_category(t: dict) -> str | None:
+    a, sh, tour = t.get("amenity"), t.get("shop"), t.get("tourism")
+    if tour == "viewpoint": return "viewpoint"
+    if tour == "artwork": return "artwork"
+    if tour in ("guest_house", "hostel", "hotel", "apartment"): return "rooms"
+    if t.get("sport") == "climbing_adventure": return "zipline"
+    if a in POI_SKIP: return None
+    if a == "shelter": return "shelter"
+    if a == "bar" or a == "pub": return "bar"
+    if a == "cafe": return "cafe"
+    if a in ("restaurant", "fast_food", "food_court"): return "food"
+    if a == "pharmacy": return "pharmacy"
+    if a == "bureau_de_change": return "exchange"
+    if sh in ("convenience", "supermarket"): return "mart"
+    if sh in ("art", "antiques", "gallery"): return "art"
+    if sh == "laundry": return "laundry"
+    if sh in ("beauty", "hairdresser", "cosmetics", "massage"): return "beauty"
+    if sh in ("tailor", "clothes", "shoes"): return "clothes"
+    if sh == "tattoo": return "tattoo"
+    if sh == "pet": return "pet"
+    if sh in ("motorcycle_repair", "motorcycle", "car_repair"): return "motorbike"
+    if sh in ("doityourself", "hardware", "trade"): return "hardware"
+    if sh == "ticket": return "ticket"
+    if sh == "travel_agency": return "tours"
+    if a: return None
+    if sh: return "shop"
+    if t.get("name", "").lower().startswith("bus to"): return "bus"
+    return None
 
 
 def _name(t):
@@ -61,7 +96,7 @@ def build_world(osm: dict, result: dict) -> dict:
     def in_near(x, z):
         return xmin <= x <= xmax and zmin <= z <= zmax
 
-    landmarks, buildings, landuse, roads, power = [], [], [], [], []
+    landmarks, buildings, landuse, roads, power, pois = [], [], [], [], [], []
     for el in osm["elements"]:
         t = el.get("tags", {})
         nm = _name(t)
@@ -82,6 +117,17 @@ def build_world(osm: dict, result: dict) -> dict:
                     if p is not None:
                         item["poly"] = np.round(p, 1).tolist()
                     landmarks.append(item)
+        # roadside places by category (landmarks are removed from this list below)
+        cat = poi_category(t) if not t.get("highway") else None
+        if cat:
+            c = _centroid(el)
+            if c:
+                x, z = to_local(c[0], c[1], origin)
+                d, s_, side = route_pos(float(x), float(z))
+                if d <= POI_NEAR_M:
+                    pois.append({"cat": cat, "name": nm or None, "osm": f"{el['type']}/{el['id']}",
+                                 "cuisine": t.get("cuisine"), "x": round(float(x), 1), "z": round(float(z), 1),
+                                 "s": round(s_, 1), "offset": round(d, 1), "side": side})
         if el["type"] != "way":
             continue
         p = _poly(el, origin)
@@ -124,4 +170,6 @@ def build_world(osm: dict, result: dict) -> dict:
         if key not in seen or lm["offset"] < seen[key]["offset"]:
             seen[key] = lm
     landmarks = sorted(seen.values(), key=lambda a: a["s"])
-    return {"landmarks": landmarks, "buildings": buildings, "landuse": landuse, "roads": roads, "power": power}
+    taken = {lm["osm"] for lm in landmarks}
+    pois = sorted((q for q in pois if q["osm"] not in taken), key=lambda a: a["s"])
+    return {"landmarks": landmarks, "pois": pois, "buildings": buildings, "landuse": landuse, "roads": roads, "power": power}

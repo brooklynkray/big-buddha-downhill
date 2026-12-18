@@ -8,7 +8,7 @@ import { wall, shopfront, roofTiles, metalRoof, concrete, sign } from './texture
 const STOREY = 3.2;
 const WALL_TINTS = [0xfaf4e6, 0xf7e7bf, 0xf9dc8c, 0xf2c6b0, 0xcfe2ec, 0xdcefcf, 0xffffff, 0xf3dcae, 0xf6d0d6, 0xe6efa8];
 const AWNINGS = [0x1f6fbf, 0xd8312b, 0x2f8f55, 0xf2a71b, 0xe9e9e9, 0x7a3fa0];
-// Placeholder signs for now: generic Thai shop types, not the real businesses on Chao Fa West Road (see README roadmap).
+// Fallback signs for shop fronts OSM says nothing about: common Thai shop types. Mapped places use pois.ts signs.
 export const SHOP_SIGNS: [string, string, string, string?][] = [
   ['ร้านอาหาร', '#c8102e', '#fff', 'THAI FOOD'], ['ร้านกาแฟ', '#4a2c1a', '#f5deb3', 'COFFEE'], ['ซ่อมรถ', '#1f4fa0', '#fff', 'MOTORBIKE REPAIR'],
   ['ร้านขายยา', '#0a8a4a', '#fff', 'PHARMACY'], ['MASSAGE', '#7a2e8c', '#ffe9ff', 'นวดแผนไทย'], ['เช่ารถ', '#ff8c00', '#111', 'BIKE RENTAL'],
@@ -72,7 +72,7 @@ function toMesh(b: Bin, m: THREE.Material) {
 
 export interface BuildingInfo { poly: [number, number][]; base: number; top: number; shop: boolean; s: number; lateral: number }
 
-export function buildBuildings(list: Building[], route: Route, height: (x: number, z: number) => number, opts: { townFrom: number; skipNear?: { x: number; z: number; r: number }[] }) {
+export function buildBuildings(list: Building[], route: Route, height: (x: number, z: number) => number, opts: { townFrom: number; skipNear?: { x: number; z: number; r: number }[]; signs?: Map<number, [string, string, string, string?]> }) {
   const group = new THREE.Group();
   const walls = bin(), shops = bin(), tiles = bin(), metal = bin(), flat = bin(), awn = bin(), plain = bin();
   const boxQ = (c: THREE.Vector3, ax: THREE.Vector3, ay: THREE.Vector3, az: THREE.Vector3, colr: THREE.Color) => {
@@ -90,7 +90,8 @@ export function buildBuildings(list: Building[], route: Route, height: (x: numbe
   const col = new THREE.Color(), white = new THREE.Color(1, 1, 1);
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   let n = 0;
-  for (const b of list) {
+  for (const [bi, b] of list.entries()) {
+    const tagged = opts.signs?.get(bi);
     let poly = b.poly.slice();
     if (poly.length > 3 && poly[0][0] === poly[poly.length - 1][0] && poly[0][1] === poly[poly.length - 1][1]) poly.pop();
     if (poly.length < 3) continue;
@@ -102,7 +103,8 @@ export function buildBuildings(list: Building[], route: Route, height: (x: numbe
     const r = rng(Math.floor(cx * 31 + cz * 17));
     const pr = route.project(v(cx, 0, cz));
     const town = pr.s > opts.townFrom;
-    const shop = town && pr.dist < 32 && area > 25;
+    // town frontage gets shops; anywhere, a building OSM says is a shop (or has one mapped inside) gets its real kind of sign
+    const shop = (town && pr.dist < 32 && area > 25) || (!!tagged && pr.dist < 40 && area > 10);
     let levels = b.levels ?? (shop ? 2 + (r() < 0.45 ? 1 : 0) : area < 45 ? 1 : r() < 0.3 ? 2 : 1);
     if (b.type === 'roof' || b.type === 'shed' || b.type === 'hut') levels = 1;
     levels = Math.min(levels, 8);
@@ -196,7 +198,7 @@ export function buildBuildings(list: Building[], route: Route, height: (x: numbe
       if (best >= 0) {
         const [x1, z1] = poly[best], [x2, z2] = poly[(best + 1) % poly.length];
         const L = Math.hypot(x2 - x1, z2 - z1);
-        const [txt, bg, fg, sub] = SHOP_SIGNS[n++ % SHOP_SIGNS.length];
+        const [txt, bg, fg, sub] = tagged ?? SHOP_SIGNS[n++ % SHOP_SIGNS.length];
         const w = Math.min(L * 0.92, 9);
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.25, 0.18), [
           new THREE.MeshLambertMaterial({ color: 0x444444 }), new THREE.MeshLambertMaterial({ color: 0x444444 }),

@@ -43,6 +43,14 @@ Living handover file. A new session should read this first, then `git log --onel
 - Steering was inverted: fixed. Touch controls for iPad/phone: done (tools/touchtest.mjs). Trees looked European and the town weak:
   reworked against Commons reference photos (see commit "Visual pass from reference photos"). `?cam=x,y,z,tx,ty,tz` frames comparison shots.
 
+## Real roadside places (2026-12-18)
+- Pipeline exports `pois`: every OSM place within 48 m of the route, by category (pipeline/src/bbd_pipeline/world.py `poi_category`). 68 found.
+- src/world/pois.ts: a place mapped inside a building signs that building with its real type; the rest get a stall, shop, bar, viewpoint deck, zipline tower, mural wall or shelter at their mapped spot. Footprints are collision polygons.
+- Signs: real names for independent places, generic for chains, no logos. "Arch" at 156 m is skipped: nothing says what it looks like.
+- Brown direction signs at 950/2450/3950/5520 m with true distances.
+- Web research: no source for a gate at the Chao Fa West turn-off; MMA GUY Cafe found online in Chalong (maybe inside Phuket Fight Club), not on the route in OSM, so not placed.
+- Controls: forward pedals then auto-tucks above 30 km/h; touch analog stick (up rides, down brakes).
+
 ## Known issues / next steps
 - Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
 - Landmark buildings are lookalike blockouts placed at OSM positions; none has been checked against street-level photos yet.
