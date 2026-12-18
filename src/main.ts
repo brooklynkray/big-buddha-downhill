@@ -1,61 +1,146 @@
 import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
-import { Route } from './core/route';
-import { buildTerrain } from './world/terrain';
-import { buildRoadRibbon } from './world/road';
+import { buildWorld } from './world/scene';
 import { FlyCam } from './core/flycam';
+import { Bike, type Ground } from './game/bike';
+import { readControls } from './game/input';
+import { ChaseCam } from './game/chasecam';
+import { Hud, fmtTime } from './game/hud';
+import { buildRider, poseRider } from './models/rider';
+import { drive } from './game/ai';
 
+const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-const hud = document.getElementById('hud')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9c4d8);
-scene.fog = new THREE.Fog(0xa9c4d8, 300, 4500);
-const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 12000);
-scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a5a2a, 1.4));
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-sun.position.set(-600, 900, 400);
-scene.add(sun);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const data = await loadGameData();
-const route = new Route(data.route);
-const near = data.near.layer;
-const green = new THREE.Color(0x3f6b2a), dark = new THREE.Color(0x2c4f1f), dirt = new THREE.Color(0x8a6a44), sand = new THREE.Color(0xd8c89a), sea = new THREE.Color(0x2f6f8a);
-const colour = (_x: number, y: number, _z: number, slope: number, out: THREE.Color) => {
-  if (y < 0.8) out.copy(sea);
-  else if (y < 3) out.copy(sand);
-  else out.copy(green).lerp(dark, Math.min(1, y / 300)).lerp(dirt, Math.min(1, Math.max(0, slope - 0.6)));
+const world = buildWorld(data);
+const { scene, route } = world;
+const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
+
+const ground: Ground = {
+  height: (x, z) => groundHeight(data, x, z),
+  onRoad: (() => {
+    let hint = -1;
+    return (x: number, z: number) => {
+      const p = route.project(new THREE.Vector3(x, 0, z), hint);
+      hint = p.s;
+      return { lateral: p.lateral, s: p.s, halfWidth: route.width / 2 };
+    };
+  })(),
 };
-scene.add(buildTerrain(data.near, { color: colour }));
-scene.add(buildTerrain(data.far, {
-  color: colour,
-  hole: { x0: near.x0 + 40, z0: near.z0 + 40, x1: near.x0 + (near.nx - 1) * near.cell - 40, z1: near.z0 + (near.nz - 1) * near.cell - 40, drop: 25 },
-}));
-scene.add(buildRoadRibbon(route, route.width));
-const water = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshLambertMaterial({ color: 0x2f6f8a }));
-water.rotation.x = -Math.PI / 2; water.position.y = 0.3;
-scene.add(water);
 
+const player = new Bike();
+const model = buildRider({ jersey: 0xffc400, pants: 0x222222, helmet: 0xff5a00, frame: 0x1677ff, accent: 0xff2d55 });
+scene.add(model.root);
+const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
-const params = new URLSearchParams(location.search);
-const s0 = Number(params.get('s') ?? 0);
-const p = route.pointAt(s0), t = route.tangentAt(s0);
-camera.position.set(p.x - t.x * 40, p.y + 25, p.z - t.z * 40);
-fly.lookAt(route.pointAt(Math.min(route.length, s0 + 80)));
+fly.enabled = params.has('fly');
+const hud = new Hud(route);
 
-let last = performance.now();
+function placeAt(s: number, bike: Bike, lateral = 0) {
+  const p = route.pointAt(s), t = route.tangentAt(s), r = route.rightAt(s);
+  p.addScaledVector(r, lateral);
+  p.y = groundHeight(data, p.x, p.z);
+  bike.place(p, Math.atan2(t.x, t.z));
+}
+
+type Phase = 'countdown' | 'race' | 'finished';
+let phase: Phase = 'countdown';
+let clock = 0, raceTime = 0;
+const startS = Number(params.get('s') ?? 4);
+const best = Number(localStorage.getItem('bbd-best') ?? 0);
+
+function reset() {
+  placeAt(startS, player);
+  chase.snap();
+  phase = params.has('s') || params.has('shot') ? 'race' : 'countdown';
+  clock = 0; raceTime = 0;
+}
+reset();
+if (fly.enabled) {
+  const p = route.pointAt(startS), t = route.tangentAt(startS);
+  camera.position.set(p.x - t.x * 40, p.y + 25, p.z - t.z * 40);
+  fly.lookAt(route.pointAt(startS + 80));
+}
+
+const freeze = params.has('shot');
+const FIXED = 1 / 120;
+let acc = 0, last = performance.now();
+
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
   renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  fly.update(dt);
-  const c = camera.position;
-  const pr = route.project(c);
-  hud.textContent = `x ${c.x.toFixed(0)}  z ${c.z.toFixed(0)}  y ${c.y.toFixed(0)}  ground ${groundHeight(data, c.x, c.z).toFixed(1)} m\nroute ${pr.s.toFixed(0)} / ${route.length.toFixed(0)} m  (${pr.dist.toFixed(0)} m off road)\nclick: mouse look · WASD move · Q/E down/up · Shift fast`;
+  camera.aspect = innerWidth / innerHeight;
+  const c = readControls();
+  if (c.restart) reset();
+
+  clock += dt;
+  if (phase === 'countdown') {
+    const n = 3 - Math.floor(clock);
+    hud.show(n > 0 ? String(n) : 'GO!', n > 0 ? 'Big Buddha → Chalong' : '');
+    if (clock >= 3) { phase = 'race'; clock = 0; }
+  } else if (phase === 'race') {
+    if (clock > 0.8 && clock < 1) hud.show('');
+    raceTime += dt;
+  }
+
+  if (!freeze && !fly.enabled) {
+    acc += dt;
+    while (acc >= FIXED) {
+      const cc = phase === 'countdown' ? { ...c, pedal: 0, steer: 0 } : phase === 'finished' ? { ...c, pedal: 0, brake: 0.6, steer: 0 } : c;
+      player.step(FIXED, cc, ground);
+      acc -= FIXED;
+    }
+    // stray too far into the jungle: put back on the road
+    const pr = route.project(player.pos, player.s);
+    if (pr.dist > 70 || Number.isNaN(player.pos.y)) placeAt(pr.s, player);
+    if (phase === 'race' && player.s >= route.length - 3) {
+      phase = 'finished'; clock = 0;
+      const isBest = !best || raceTime < best;
+      if (isBest) localStorage.setItem('bbd-best', String(raceTime));
+      hud.show('FINISH!', `${fmtTime(raceTime)}${isBest ? '  · new best!' : `  · best ${fmtTime(best)}`}  · R to ride again`);
+    }
+  }
+
+  poseRider(model, player.yaw, player.lean, player.pitch, player.wheelSpin, player.pedalPhase, c.tuck);
+  model.root.position.copy(player.pos);
+  if (fly.enabled) fly.update(dt); else chase.update(dt, player, (x, z) => groundHeight(data, x, z));
+  world.sun.position.set(player.pos.x - 300, player.pos.y + 600, player.pos.z + 200);
+  world.sun.target.position.copy(player.pos);
+  world.update(dt, camera);
+  hud.update({ speed: player.speed, time: raceTime, s: player.s, dots: [{ x: player.pos.x, z: player.pos.z, me: true }] });
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-(window as unknown as { __state: unknown }).__state = { ready: true, length: route.length };
+
+// test hooks for headless checks
+Object.assign(window, {
+  __state: { ready: true, length: route.length },
+  __game: { player, route, step: (sec: number, ctl: Partial<ReturnType<typeof readControls>> = {}) => {
+    const base = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false, ...ctl };
+    for (let t = 0; t < sec; t += FIXED) player.step(FIXED, base, ground);
+    return { s: player.s, speed: player.speed, y: player.pos.y, air: !player.onGround };
+  },
+  autoride: (maxSec = 900) => {
+    placeAt(4, player);
+    let t = 0, vmax = 0, airs = 0, airMax = 0, off = 0, crashes = 0, wasAir = false, wasCrash = false;
+    const style = { skill: 1, aggression: 0.5, lineOffset: 0, cornerSpeed: 9 };
+    while (t < maxSec && player.s < route.length - 3) {
+      player.step(FIXED, drive(player, route, style), ground);
+      t += FIXED; vmax = Math.max(vmax, player.speed);
+      if (!player.onGround && !wasAir) airs++;
+      if (!player.onGround) airMax = Math.max(airMax, player.airTime);
+      if (player.crashed > 0 && !wasCrash) crashes++;
+      wasAir = !player.onGround; wasCrash = player.crashed > 0;
+      if (player.offRoad > 0.5) off += FIXED;
+      const pr = route.project(player.pos, player.s);
+      if (pr.dist > 70) placeAt(pr.s, player);
+    }
+    return { time: t, finished: player.s >= route.length - 3, s: player.s, vmaxKmh: vmax * 3.6, airs, airMax, offRoadSec: off, crashes };
+  } },
+});
