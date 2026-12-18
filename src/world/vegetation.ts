@@ -131,7 +131,7 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
         p = 0.45 * near;
         k = r < 0.6 ? 'rubber' : r < 0.8 ? 'palm' : 'banana'; break;
       case LU.residential:
-        p = 0.13 * Math.max(near, 0.5);
+        p = 0.22 * Math.max(near, 0.5);
         k = r < 0.4 ? 'palm' : r < 0.65 ? 'banana' : r < 0.85 ? 'bush' : 'jungle'; break;
       case LU.grass: p = 0.06 * near; k = r < 0.5 ? 'palm' : 'bush'; break;
       case LU.verge: p = dRoad < 12 ? 0.25 : 0.4; k = r < 0.45 ? 'bush' : r < 0.6 ? 'banana' : r < 0.75 ? 'palm' : 'jungle'; break;
@@ -149,8 +149,19 @@ export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) =
 
   const vc = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const leafTex = frond();
-  const upNormals = (g: THREE.BufferGeometry) => { const n = g.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.15, 1, 0.1); n.needsUpdate = true; return g; };
-  const leaf = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide });
+  // two-sided leaves without DoubleSide: add a reversed copy, and point every normal up so both faces catch the sun
+  const upNormals = (g: THREE.BufferGeometry) => {
+    const ni = g.index ? g.toNonIndexed() : g;
+    const back = ni.clone();
+    const p = back.attributes.position as THREE.BufferAttribute, u = back.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i += 3) { // swap 2nd and 3rd vertex of every triangle
+      for (const a of [p, u]) { const t = [a.getX(i + 1), a.getY(i + 1), a.itemSize > 2 ? a.getZ(i + 1) : 0]; a.setXY(i + 1, a.getX(i + 2), a.getY(i + 2)); if (a.itemSize > 2) a.setZ(i + 1, a.getZ(i + 2)); a.setXY(i + 2, t[0], t[1]); if (a.itemSize > 2) a.setZ(i + 2, t[2]); }
+    }
+    const both = mergeGeometries([ni, back])!;
+    const n = both.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.15, 1, 0.1);
+    return both;
+  };
+  const leaf = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.45 });
   const trunk = palmTrunk();
   const geos: Record<string, { g: THREE.BufferGeometry; m: THREE.Material; kinds: Kind[] }> = {
     jungle: { g: jungleTree(), m: vc, kinds: ['jungle'] },

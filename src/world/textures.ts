@@ -176,19 +176,20 @@ export function sign(text: string, opts: { bg: string; fg: string; stripes?: str
     x.fillStyle = opts.fg;
     x.textAlign = 'center'; x.textBaseline = 'middle';
     const fs = Math.floor(h * (opts.sub ? 0.38 : 0.5));
-    x.font = opts.font ?? `900 ${fs}px "Trebuchet MS", sans-serif`;
+    x.font = opts.font ?? `900 ${fs}px "Trebuchet MS", "Noto Sans Thai", "Leelawadee UI", Thonburi, sans-serif`;
     const textY = opts.stripes ? h * 0.32 : opts.sub ? h * 0.38 : h / 2;
     let size = fs;
-    while (x.measureText(text).width > w * 0.92 && size > 10) { size -= 2; x.font = `900 ${size}px "Trebuchet MS", sans-serif`; }
+    while (x.measureText(text).width > w * 0.92 && size > 10) { size -= 2; x.font = `900 ${size}px "Trebuchet MS", "Noto Sans Thai", "Leelawadee UI", Thonburi, sans-serif`; }
     x.fillText(text, w / 2, textY);
-    if (opts.sub) { x.font = `700 ${Math.floor(h * 0.2)}px "Trebuchet MS", sans-serif`; x.fillText(opts.sub, w / 2, h * 0.78); }
+    if (opts.sub) { x.font = `700 ${Math.floor(h * 0.2)}px "Trebuchet MS", "Noto Sans Thai", "Leelawadee UI", Thonburi, sans-serif`; x.fillText(opts.sub, w / 2, h * 0.78); }
     return toTex(c, false);
   });
 }
 
-/** Leaf cluster with alpha (palm fronds / banana leaves). */
+/** Leaf cluster with alpha (palm fronds / banana leaves).
+ *  Built as a DataTexture with green behind the alpha, so mipmaps don't bleed black into distant palms. */
 export const frond = () => memo('frond', () => {
-  const [c, x] = canvas(128, 256);
+  const [, x] = canvas(128, 256);
   x.clearRect(0, 0, 128, 256);
   x.strokeStyle = '#5b6b2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(64, 256); x.quadraticCurveTo(70, 128, 64, 0); x.stroke();
   for (let y = 8; y < 250; y += 7) {
@@ -198,7 +199,16 @@ export const frond = () => memo('frond', () => {
       x.beginPath(); x.moveTo(64, y); x.lineTo(64 + sx * len, y + 22); x.stroke();
     }
   }
-  return toTex(c, false);
+  const img = x.getImageData(0, 0, 128, 256);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 128) { d[i] = 63; d[i + 1] = 110; d[i + 2] = 40; }
+  // canvas rows go top-down; flip so v=0 is the bottom like a normal texture
+  const flipped = new Uint8Array(d.length);
+  for (let r = 0; r < 256; r++) flipped.set(d.subarray(r * 512, r * 512 + 512), (255 - r) * 512);
+  const t = new THREE.DataTexture(flipped, 128, 256, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 });
 
 /** Soft round blob for tree canopies seen from afar (alpha). */

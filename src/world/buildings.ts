@@ -1,0 +1,190 @@
+// Extruded OSM building footprints: rendered walls with windows, shop fronts by the road, hipped or flat roofs, signs.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Building } from '../core/data';
+import type { Route } from '../core/route';
+import { wall, shopfront, roofTiles, metalRoof, concrete, sign } from './textures';
+
+const STOREY = 3.2;
+const WALL_TINTS = [0xf3efe6, 0xefe2c4, 0xf2dc96, 0xe8c4b6, 0xc3d6e0, 0xd3e5cc, 0xf6f6f2, 0xe9d7b0];
+export const SHOP_SIGNS: [string, string, string, string?][] = [
+  ['ร้านอาหาร', '#c8102e', '#fff', 'THAI FOOD'], ['ร้านกาแฟ', '#4a2c1a', '#f5deb3', 'COFFEE'], ['ซ่อมรถ', '#1f4fa0', '#fff', 'MOTORBIKE REPAIR'],
+  ['ร้านขายยา', '#0a8a4a', '#fff', 'PHARMACY'], ['MASSAGE', '#7a2e8c', '#ffe9ff', 'นวดแผนไทย'], ['เช่ารถ', '#ff8c00', '#111', 'BIKE RENTAL'],
+  ['LAUNDRY', '#2a9fd6', '#fff', 'ซักรีด'], ['ร้านตัดผม', '#1a1a1a', '#ffd400', 'BARBER'], ['TATTOO', '#111', '#e33', 'สัก'],
+  ['ข้าวมันไก่', '#ffd400', '#c00', 'CHICKEN RICE'], ['ก๋วยเตี๋ยว', '#d62d20', '#fff', 'NOODLES'], ['ร้านทอง', '#b8860b', '#fff', 'GOLD'],
+  ['วัสดุก่อสร้าง', '#0b5394', '#fff', 'HARDWARE'], ['MUAY THAI', '#000', '#ff6600', 'มวยไทย'], ['คลินิก', '#e6f2ff', '#0b5394', 'CLINIC'],
+];
+
+function rng(seed: number) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+/** Minimum-area oriented rectangle of a polygon (via its convex hull edges). */
+function obb(poly: [number, number][]) {
+  const hull = convexHull(poly);
+  let best = { area: Infinity, cx: 0, cz: 0, ux: 1, uz: 0, hw: 0, hd: 0 };
+  for (let i = 0; i < hull.length; i++) {
+    const [ax, az] = hull[i], [bx, bz] = hull[(i + 1) % hull.length];
+    let ux = bx - ax, uz = bz - az; const L = Math.hypot(ux, uz); if (L < 1e-6) continue; ux /= L; uz /= L;
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    for (const [x, z] of hull) { const u = x * ux + z * uz, v = -x * uz + z * ux; minU = Math.min(minU, u); maxU = Math.max(maxU, u); minV = Math.min(minV, v); maxV = Math.max(maxV, v); }
+    const area = (maxU - minU) * (maxV - minV);
+    if (area < best.area) {
+      const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
+      best = { area, cx: cu * ux - cv * uz, cz: cu * uz + cv * ux, ux, uz, hw: (maxU - minU) / 2, hd: (maxV - minV) / 2 };
+    }
+  }
+  return best;
+}
+function convexHull(pts: [number, number][]): [number, number][] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: [number, number][] = [], up: [number, number][] = [];
+  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function signedArea(p: [number, number][]) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, z1] = p[i], [x2, z2] = p[(i + 1) % p.length]; a += x1 * z2 - x2 * z1; } return a / 2; }
+
+interface Bin { pos: number[]; uv: number[]; col: number[]; idx: number[] }
+const bin = (): Bin => ({ pos: [], uv: [], col: [], idx: [] });
+function quad(b: Bin, a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3, uv: number[], col: THREE.Color) {
+  const i = b.pos.length / 3;
+  for (const v of [a, c, d, e]) { b.pos.push(v.x, v.y, v.z); b.col.push(col.r, col.g, col.b); }
+  b.uv.push(...uv);
+  b.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+}
+function tri(b: Bin, a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, uv: number[], col: THREE.Color) {
+  const i = b.pos.length / 3;
+  for (const v of [a, c, d]) { b.pos.push(v.x, v.y, v.z); b.col.push(col.r, col.g, col.b); }
+  b.uv.push(...uv); b.idx.push(i, i + 1, i + 2);
+}
+function toMesh(b: Bin, m: THREE.Material) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+  g.setIndex(b.idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}
+
+export interface BuildingInfo { poly: [number, number][]; base: number; top: number; shop: boolean; s: number; lateral: number }
+
+export function buildBuildings(list: Building[], route: Route, height: (x: number, z: number) => number, opts: { townFrom: number; skipNear?: { x: number; z: number; r: number }[] }) {
+  const group = new THREE.Group();
+  const walls = bin(), shops = bin(), tiles = bin(), metal = bin(), flat = bin();
+  const signs: THREE.Mesh[] = [];
+  const info: BuildingInfo[] = [];
+  const col = new THREE.Color(), white = new THREE.Color(1, 1, 1);
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  let n = 0;
+  for (const b of list) {
+    let poly = b.poly.slice();
+    if (poly.length > 3 && poly[0][0] === poly[poly.length - 1][0] && poly[0][1] === poly[poly.length - 1][1]) poly.pop();
+    if (poly.length < 3) continue;
+    if (signedArea(poly) < 0) poly = poly.reverse();
+    const area = Math.abs(signedArea(poly));
+    if (area < 6) continue;
+    const cx = poly.reduce((a, p) => a + p[0], 0) / poly.length, cz = poly.reduce((a, p) => a + p[1], 0) / poly.length;
+    if (opts.skipNear?.some((q) => Math.hypot(q.x - cx, q.z - cz) < q.r)) continue;
+    const r = rng(Math.floor(cx * 31 + cz * 17));
+    const pr = route.project(v(cx, 0, cz));
+    const town = pr.s > opts.townFrom;
+    const shop = town && pr.dist < 32 && area > 25;
+    let levels = b.levels ?? (shop ? 2 + (r() < 0.45 ? 1 : 0) : area < 45 ? 1 : r() < 0.3 ? 2 : 1);
+    if (b.type === 'roof' || b.type === 'shed' || b.type === 'hut') levels = 1;
+    levels = Math.min(levels, 8);
+    const hs = poly.map(([x, z]) => height(x, z)).filter((h) => !Number.isNaN(h));
+    if (!hs.length) continue;
+    const ground = Math.min(...hs), groundMax = Math.max(...hs);
+    const base = ground - 0.3;
+    const top = groundMax + levels * STOREY;
+    col.setHex(WALL_TINTS[Math.floor(r() * WALL_TINTS.length)]);
+    if (b.type === 'roof') {
+      // open-sided shelter: just a roof on posts (posts omitted)
+    } else {
+      let along = 0;
+      for (let i = 0; i < poly.length; i++) {
+        const [x1, z1] = poly[i], [x2, z2] = poly[(i + 1) % poly.length];
+        const L = Math.hypot(x2 - x1, z2 - z1);
+        const u0 = along / 4, u1 = (along + L) / 4; along += L;
+        if (shop) {
+          const gTop = groundMax + STOREY;
+          quad(shops, v(x1, base, z1), v(x2, base, z2), v(x2, gTop, z2), v(x1, gTop, z1), [u0, 0, u1, 0, u1, 1, u0, 1], white);
+          quad(walls, v(x1, gTop, z1), v(x2, gTop, z2), v(x2, top, z2), v(x1, top, z1), [u0, 0, u1, 0, u1, (top - gTop) / STOREY, u0, (top - gTop) / STOREY], col);
+        } else {
+          quad(walls, v(x1, base, z1), v(x2, base, z2), v(x2, top, z2), v(x1, top, z1), [u0, (base - groundMax) / STOREY, u1, (base - groundMax) / STOREY, u1, levels, u0, levels], col);
+        }
+      }
+    }
+    // roof
+    const o = obb(poly);
+    if (shop || area > 600 || b.type === 'commercial' || b.type === 'retail') {
+      // flat concrete roof with a parapet lip
+      const cxz = poly.map(([x, z]) => v(x, top + 0.01, z));
+      const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const sg = new THREE.ShapeGeometry(shape); sg.rotateX(-Math.PI / 2); sg.translate(0, top + 0.02, 0);
+      const p = sg.attributes.position as THREE.BufferAttribute;
+      const start = flat.pos.length / 3;
+      for (let k = 0; k < p.count; k++) { flat.pos.push(p.getX(k), p.getY(k), p.getZ(k)); flat.uv.push(p.getX(k) / 6, p.getZ(k) / 6); flat.col.push(0.85, 0.83, 0.8); }
+      const idx = sg.index!.array; for (let k = 0; k < idx.length; k += 3) flat.idx.push(start + idx[k], start + idx[k + 2], start + idx[k + 1]);
+      void cxz;
+    } else {
+      const ov = 0.6;
+      const hw = o.hw + ov, hd = o.hd + ov;
+      const ux = o.ux, uz = o.uz, wx = -uz, wz = ux;
+      const ridgeH = Math.min(hd, hw) * 0.55 + 0.4;
+      const along = hw >= hd;
+      const [a, bb] = along ? [hw, hd] : [hd, hw];
+      const ax = along ? ux : wx, az = along ? uz : wz, bx = along ? wx : ux, bz = along ? wz : uz;
+      const P = (s: number, t: number, y: number) => v(o.cx + ax * s + bx * t, y, o.cz + az * s + bz * t);
+      const y0 = top, y1 = top + ridgeH;
+      const ridge = Math.max(0, a - bb);
+      const target = r() < 0.55 ? tiles : metal;
+      const rc = target === metal ? [0x2f7d4f, 0x2f7d4f, 0x2a5fa8, 0x9a3b2f, 0x8a8a8a][Math.floor(r() * 5)] : 0xffffff;
+      const c2 = new THREE.Color(rc);
+      quad(target, P(-a, -bb, y0), P(a, -bb, y0), P(ridge, 0, y1), P(-ridge, 0, y1), [0, 0, 2 * a / 3, 0, (a + ridge) / 3, bb / 3, (a - ridge) / 3, bb / 3], c2);
+      quad(target, P(a, bb, y0), P(-a, bb, y0), P(-ridge, 0, y1), P(ridge, 0, y1), [0, 0, 2 * a / 3, 0, (a + ridge) / 3, bb / 3, (a - ridge) / 3, bb / 3], c2);
+      tri(target, P(a, -bb, y0), P(a, bb, y0), P(ridge, 0, y1), [0, 0, 2 * bb / 3, 0, bb / 3, bb / 3], c2);
+      tri(target, P(-a, bb, y0), P(-a, -bb, y0), P(-ridge, 0, y1), [0, 0, 2 * bb / 3, 0, bb / 3, bb / 3], c2);
+    }
+    // shop sign on the wall facing the race road
+    if (shop) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const [x1, z1] = poly[i], [x2, z2] = poly[(i + 1) % poly.length];
+        if (Math.hypot(x2 - x1, z2 - z1) < 3) continue;
+        const m = route.project(v((x1 + x2) / 2, 0, (z1 + z2) / 2));
+        if (m.dist < bestD) { bestD = m.dist; best = i; }
+      }
+      if (best >= 0) {
+        const [x1, z1] = poly[best], [x2, z2] = poly[(best + 1) % poly.length];
+        const L = Math.hypot(x2 - x1, z2 - z1);
+        const [txt, bg, fg, sub] = SHOP_SIGNS[n++ % SHOP_SIGNS.length];
+        const w = Math.min(L * 0.92, 9);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.25, 0.18), [
+          new THREE.MeshLambertMaterial({ color: 0x444444 }), new THREE.MeshLambertMaterial({ color: 0x444444 }),
+          new THREE.MeshLambertMaterial({ color: 0x444444 }), new THREE.MeshLambertMaterial({ color: 0x444444 }),
+          new THREE.MeshLambertMaterial({ map: sign(txt, { bg, fg, sub, w: 512, h: 140 }) }), new THREE.MeshLambertMaterial({ color: 0x444444 }),
+        ]);
+        // outward normal of a CCW (in x,-z) polygon edge
+        const nx = (z2 - z1) / L, nz = -(x2 - x1) / L;
+        const out = 1;
+        m.position.set((x1 + x2) / 2 + nx * out * 0.35, groundMax + STOREY + 0.2, (z1 + z2) / 2 + nz * out * 0.35);
+        m.rotation.y = Math.atan2(nx * out, nz * out);
+        m.castShadow = true;
+        signs.push(m);
+      }
+    }
+    info.push({ poly, base, top, shop, s: pr.s, lateral: pr.lateral });
+  }
+  const wallMat = new THREE.MeshLambertMaterial({ map: wall('#f4f2ec', 3), vertexColors: true });
+  const shopMat = new THREE.MeshLambertMaterial({ map: shopfront(2), vertexColors: true });
+  shopMat.map!.wrapS = THREE.RepeatWrapping;
+  const tileMat = new THREE.MeshLambertMaterial({ map: roofTiles(), vertexColors: true, side: THREE.DoubleSide });
+  const metalMat = new THREE.MeshLambertMaterial({ map: metalRoof('#d8d8d8'), vertexColors: true, side: THREE.DoubleSide });
+  const flatMat = new THREE.MeshLambertMaterial({ map: concrete(), vertexColors: true });
+  for (const [b, m] of [[walls, wallMat], [shops, shopMat], [tiles, tileMat], [metal, metalMat], [flat, flatMat]] as const) if (b.pos.length) group.add(toMesh(b, m));
+  for (const s of signs) group.add(s);
+  void mergeGeometries;
+  return { group, info };
+}

@@ -9,9 +9,12 @@ import { LanduseMap, LU, roadWidth } from './landuse';
 import { asphalt, groundDetail } from './textures';
 import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
+import { buildBuildings, type BuildingInfo } from './buildings';
+import { buildProps, type PropsResult } from './props';
+import { prepareTerrain, buildLandmarks, landmarkSkip, type Placed } from './landmarks';
 
 export interface World {
-  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap;
+  scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[];
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3): void;
 }
 
@@ -28,6 +31,7 @@ export function buildWorld(data: GameData): World {
   buildSky(scene);
   const { sun } = buildLights(scene);
 
+  prepareTerrain(data);
   const route = new Route(data.route);
   const lu = new LanduseMap(data, route);
   const near = data.near.layer;
@@ -78,12 +82,19 @@ export function buildWorld(data: GameData): World {
   scene.add(veg);
   console.log('vegetation instances', veg.userData.count);
 
+  const bld = buildBuildings(data.world.buildings, route, (x, z) => groundHeight(data, x, z), { townFrom: 4300, skipNear: landmarkSkip(data) });
+  scene.add(bld.group);
+  const lms = buildLandmarks(data, route);
+  scene.add(lms.group);
+  const props = buildProps(route, lu, (x, z) => groundHeight(data, x, z), { townFrom: 4300 });
+  scene.add(props.group);
+
   const water = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshPhongMaterial({ color: 0x2c7a93, shininess: 80, specular: 0x88aacc }));
   water.rotation.x = -Math.PI / 2; water.position.y = 0.4;
   scene.add(water);
 
   return {
-    scene, route, sun, landuse: lu,
+    scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed,
     update(_dt, _camera, focus) {
       sun.position.set(focus.x - 300 * -0.45 * -1, focus.y + 400, focus.z + 300);
       sun.position.copy(focus).add(new THREE.Vector3(-0.45, 0.62, 0.64).multiplyScalar(400));

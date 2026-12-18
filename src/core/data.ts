@@ -62,3 +62,36 @@ export function groundHeight(d: GameData, x: number, z: number): number {
   const h = d.near.sample(x, z);
   return Number.isNaN(h) ? d.far.sample(x, z) : h;
 }
+
+/** Flatten a disc of the heightmap to height h, blending back to the original over `blend` metres. */
+export function flattenDisc(grid: HeightGrid, x: number, z: number, r: number, h: number, blend = 12) {
+  const { x0, z0, nx, nz, cell } = grid.layer;
+  const R = r + blend;
+  const i0 = Math.max(0, Math.floor((x - R - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((x + R - x0) / cell));
+  const j0 = Math.max(0, Math.floor((z - R - z0) / cell)), j1 = Math.min(nz - 1, Math.ceil((z + R - z0) / cell));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const d = Math.hypot(x0 + i * cell - x, z0 + j * cell - z);
+    if (d > R) continue;
+    let t = d <= r ? 1 : 1 - (d - r) / blend; t = t * t * (3 - 2 * t);
+    const k = j * nx + i;
+    grid.h[k] = grid.h[k] * (1 - t) + h * t;
+  }
+}
+
+/** Flatten a polygon area to height h (plus a blend band). */
+export function flattenPoly(grid: HeightGrid, poly: [number, number][], h: number, blend = 8) {
+  const { x0, z0, nx, nz, cell } = grid.layer;
+  const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]);
+  const i0 = Math.max(0, Math.floor((Math.min(...xs) - blend - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) + blend - x0) / cell));
+  const j0 = Math.max(0, Math.floor((Math.min(...zs) - blend - z0) / cell)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) + blend - z0) / cell));
+  const inside = (px: number, pz: number) => { let c = false; for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) { const [xa, za] = poly[a], [xb, zb] = poly[b]; if ((za > pz) !== (zb > pz) && px < ((xb - xa) * (pz - za)) / (zb - za) + xa) c = !c; } return c; };
+  const edgeDist = (px: number, pz: number) => { let m = Infinity; for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) { const [xa, za] = poly[a], [xb, zb] = poly[b]; const dx = xb - xa, dz = zb - za; const t = Math.max(0, Math.min(1, ((px - xa) * dx + (pz - za) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(px - xa - dx * t, pz - za - dz * t)); } return m; };
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const px = x0 + i * cell, pz = z0 + j * cell;
+    let t = inside(px, pz) ? 1 : 1 - edgeDist(px, pz) / blend;
+    if (t <= 0) continue;
+    t = t * t * (3 - 2 * t);
+    const k = j * nx + i;
+    grid.h[k] = grid.h[k] * (1 - t) + h * t;
+  }
+}

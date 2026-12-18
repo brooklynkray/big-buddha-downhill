@@ -70,6 +70,14 @@ if (fly.enabled) {
 }
 
 const freeze = params.has('shot');
+// ?view=<kind or index>: frame a landmark camera for screenshots
+const view = params.get('view');
+let viewCam: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+if (view) {
+  const pl = world.landmarks.find((l, i) => l.kind === view || String(i) === view || l.name === view);
+  if (pl) viewCam = pl.camera;
+}
+Object.assign(window, { __landmarks: world.landmarks.map((l, i) => ({ i, kind: l.kind, name: l.name, s: Math.round(l.s) })) });
 const FIXED = 1 / 120;
 let acc = 0, last = performance.now();
 
@@ -110,7 +118,8 @@ function frame(now: number) {
 
   poseRider(model, player.yaw, player.lean, player.pitch, player.wheelSpin, player.pedalPhase, c.tuck);
   model.root.position.copy(player.pos);
-  if (fly.enabled) fly.update(dt); else chase.update(dt, player, (x, z) => groundHeight(data, x, z));
+  if (viewCam) { camera.position.copy(viewCam.from); camera.lookAt(viewCam.to); camera.fov = 60; camera.updateProjectionMatrix(); }
+  else if (fly.enabled) fly.update(dt); else chase.update(dt, player, (x, z) => groundHeight(data, x, z));
   world.update(dt, camera, fly.enabled ? camera.position : player.pos);
   hud.update({ speed: player.speed, time: raceTime, s: player.s, dots: [{ x: player.pos.x, z: player.pos.z, me: true }] });
   renderer.render(scene, camera);
