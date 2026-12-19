@@ -209,22 +209,21 @@ function resultsScreen() {
   const best = getBest();
   const isBest = !best || raceTime < best;
   if (isBest) localStorage.setItem(bestKey(), String(raceTime));
-  const rows = riders.map((r) => ({ name: r.name, time: r.finished ?? null, me: r === player, dnfS: route.length - r.bike.s }))
+  const rows = () => riders.map((r) => ({ name: r === player ? esc(getName() || 'You') : r.name, time: r.finished ?? null, me: r === player, dnfS: route.length - r.bike.s }))
     .sort((a, b) => (a.time ?? 1e9 + (a.dnfS ?? 0)) - (b.time ?? 1e9 + (b.dnfS ?? 0)));
-  const place = rows.findIndex((r) => r.me) + 1;
+  const place = rows().findIndex((r) => r.me) + 1;
   const title = settings.rivals ? (place === 1 ? 'YOU WIN!' : `${ordinal(place)} PLACE`) : 'FINISH!';
   const bestNuts = Number(localStorage.getItem('bbd-coconuts') ?? 0);
   if (coconuts.collected > bestNuts) localStorage.setItem('bbd-coconuts', String(coconuts.collected));
   const nuts = `🥥 ${coconuts.collected} / ${coconuts.total} coconuts${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : bestNuts ? ` · best ${Math.max(bestNuts, coconuts.collected)}` : ''}`;
   const run = { time: player.finished ?? raceTime, nuts: coconuts.collected, splits: [...splits], mode: boardMode(), posted: false };
-  const table = resultsTable(rows, isBest ? raceTime : best);
   let line = '';
   const show = () => {
     const items = [{ label: 'Ride again', ok: () => newRace() }];
     if (canPostRun() && !run.posted) items.push({ label: getName() ? 'Post my time' : 'Put me on the leaderboard', ok: () => (getName() ? post() : nameScreen(() => { show(); if (getName()) post(); })) });
     if (leaderboardOn()) items.push({ label: 'Leaderboard', ok: () => leaderboardScreen(run.mode, () => show()) });
     items.push({ label: 'Title', ok: () => titleMenu() });
-    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong<br>${nuts}`, items, table + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
+    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong<br>${nuts}`, items, resultsTable(rows(), isBest ? raceTime : best) + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
   };
   const canPostRun = () => leaderboardOn() && run.splits.length === 11 && !params.has('s') && !params.has('shot') && !fly.enabled;
   const post = () => {

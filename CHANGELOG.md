@@ -4,6 +4,11 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V7 (19 December 2026)
+
+### Changed
+- The race results table shows your leaderboard nickname instead of "You" (it still says "You" until you have picked a name).
+
 ## V6 (19 December 2026)
 
 ### Added
