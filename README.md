@@ -106,6 +106,7 @@ Made with Three.js, Vite and TypeScript. Everything visual and audio (models, te
 
 ## Credits and licences
 
+- Game code and original assets: [MIT Licence](LICENSE), © 2026 Brooklyn Kray.
 - Road, buildings and landmark positions: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database Licence.
 - Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Reference photos were used only to model by eye and are not included; see reference/REFERENCES.md.
