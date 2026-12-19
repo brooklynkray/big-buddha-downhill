@@ -29,6 +29,7 @@ An arcade downhill mountain-bike race down the real road from the **Big Buddha i
 
 Tips:
 - Collect the 🥥 **coconuts** floating over the road. Your count is under the timer, and the results screen shows your best. Some trails sit in the far lane, where the traffic comes up the hill.
+- **Online leaderboard:** finish a full ride and post your time with a nickname (not your real name). Tap **Leaderboard** on the title menu to see the fastest riders.
 - Watch for **oncoming traffic** in the right-hand lane. Drivers slow down and hoot if you're in their way, but hitting one knocks you off.
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
 - It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail** and reload.
@@ -57,6 +58,10 @@ Tips:
 ## What's new
 
 The version number is shown at the bottom of the game screen. See the **[changelog](CHANGELOG.md)** for what changed in each version, or the [Releases](https://github.com/brooklynkray/big-buddha-downhill/releases) page.
+
+## How the leaderboard works (for the curious)
+
+The game itself is just files on GitHub Pages, which can't store anything. Scores go to a small free [Supabase](https://supabase.com) database (Postgres). The game may only call two functions there: one that submits a score and one that reads the top ten. The scores table itself is locked, so nobody can edit or delete scores from a browser. The submit function checks every ride on the server before saving it (see [`supabase/migrations`](supabase/migrations)). The key in `src/leaderboard.config.ts` is Supabase's *publishable* key, which is meant to be public.
 
 ## What's real and what isn't (yet)
 

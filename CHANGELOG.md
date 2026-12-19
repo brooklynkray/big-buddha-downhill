@@ -4,6 +4,12 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V6 (19 December 2026)
+
+### Added
+- **Online leaderboard.** Ride from the start line to the finish and post your time with a nickname (asked once, then remembered). The results screen shows where you stand, such as "#3 of 41". **Leaderboard** on the title menu shows the fastest 10 riders worldwide, each rider once by their best time, with their coconuts. Race and time trial have separate boards, and your own place shows even outside the top 10.
+- Every score is checked on the server: impossible times, more coconuts than exist, rides whose split times do not add up, and floods of submissions are refused. Nicknames are 2 to 14 letters or numbers (Thai letters too) and rude words are blocked. Use a nickname, not your real name.
+
 ## V5 (19 December 2026)
 
 ### Added

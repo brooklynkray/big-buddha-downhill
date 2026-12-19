@@ -60,8 +60,14 @@ Living handover file. A new session should read this first, then `git log --onel
 - `node tools/ride.mjs` now also reports coconuts and traffic impacts. Expect solo ~5:20 to 5:50, field ~5:25 to 5:50 (traffic is random).
 - tools/touchtest.mjs sometimes fails with "Unable to capture screenshot" at iPad size (headless capture flake, also seen as passing on rerun); fps unchanged.
 
-## Ideas asked for, not started
-- Leaderboard and online racing (Brooklyn's daughter asked, 2026-12-19). Needs a small backend; see conversation notes when picked up.
+## Online leaderboard (V6, 2026-12-19)
+- Supabase project `big-buddha-downhill` (ref qnuhbyeaptvkfywvfyww, Singapore, free plan) in org "Big Buddha Downhill", made with Brooklyn's approval. DB password only in `.env.supabase` (git-ignored). CLI: `npx supabase ...` (logged in as Brooklyn; it asks for consent before changes).
+- Schema and all checks: supabase/migrations/20261219000000_leaderboard.sql. Change it with a new migration, then `npx supabase db push --remote`. Table `scores` is closed (RLS, no policies); only `submit_score` and `get_leaderboard` (security definer) are callable by anon.
+- Delete a cheat: `npx supabase db query --remote "delete from public.scores where name = '...'"` or the dashboard table editor.
+- Client: src/game/leaderboard.ts, config src/leaderboard.config.ts (publishable key, public). Runs post only from a full ride (no `?s=`), with 11 splits at every 500 m.
+- Free plan: the project can pause after about a week with no activity; restore it from the dashboard.
+- Tested the SQL in a throwaway local Postgres (scratchpad) with a mock REST server before going live.
+- Next idea (not started): ghost racing against the top riders' recorded runs, built on this.
 
 ## Known issues / next steps
 - Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
