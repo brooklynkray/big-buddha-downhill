@@ -66,3 +66,24 @@ export function atvGeometry(c: number): THREE.BufferGeometry {
   ];
   return mergeGeometries(parts)!;
 }
+
+/** Thai step-through scooter with its rider sitting upright (helmet optional, as on the real road). */
+export function scooterGeometry(c: number, shirt: number, helmet: number | null, skin = 0xa86e45): THREE.BufferGeometry {
+  const parts = [
+    col(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 10).rotateZ(Math.PI / 2).translate(0, 0.24, 0.62), 0x141414),
+    col(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 10).rotateZ(Math.PI / 2).translate(0, 0.24, -0.58), 0x141414),
+    box(0.34, 0.5, 0.3, 0, 0.6, 0.6, c),          // front shield
+    box(0.3, 0.1, 0.6, 0, 0.36, 0.1, 0x2a2a2a),   // floorboard
+    box(0.36, 0.34, 0.75, 0, 0.55, -0.4, c),      // body under the seat
+    box(0.3, 0.08, 0.6, 0, 0.76, -0.35, 0x1a1a1a),// seat
+    box(0.62, 0.04, 0.04, 0, 1.02, 0.6, 0x333333),// handlebar
+    box(0.14, 0.12, 0.06, 0, 0.88, 0.76, 0xfff4c0),// headlight
+    // rider: legs forward on the floorboard, upright back, arms to the bars
+    box(0.32, 0.14, 0.45, 0, 0.84, -0.1, 0x2b2d42), box(0.28, 0.4, 0.12, 0, 0.6, 0.15, 0x2b2d42),
+    box(0.38, 0.55, 0.22, 0, 1.12, -0.25, shirt),
+    box(0.09, 0.09, 0.55, -0.2, 1.15, 0.2, skin), box(0.09, 0.09, 0.55, 0.2, 1.15, 0.2, skin),
+    box(0.22, 0.24, 0.23, 0, 1.55, -0.24, skin),
+    helmet === null ? box(0.24, 0.08, 0.25, 0, 1.69, -0.25, 0x111111) : box(0.27, 0.15, 0.29, 0, 1.7, -0.25, helmet),
+  ];
+  return mergeGeometries(parts)!;
+}

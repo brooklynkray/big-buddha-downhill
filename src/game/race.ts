@@ -127,7 +127,7 @@ export function makeRider(name: string, colours: RiderColours, route: Route, cut
 }
 
 /** AI controls, including taking a shortcut when this rider likes them. */
-export function aiControls(rd: Rider, route: Route, cuts: Shortcut[], leaderGap: number): Controls {
+export function aiControls(rd: Rider, route: Route, cuts: Shortcut[], leaderGap: number, avoid?: (b: Bike, line: number) => number): Controls {
   const b = rd.bike, st = rd.ai!;
   // mild rubber band: ease off when far ahead of the player, push when far behind
   const band = THREE.MathUtils.clamp(1 - leaderGap / 2500, 0.93, 1.06);
@@ -147,7 +147,7 @@ export function aiControls(rd: Rider, route: Route, cuts: Shortcut[], leaderGap:
     const sp = b.speed;
     return { steer: THREE.MathUtils.clamp(-err * 2.8, -1, 1), pedal: sp < 9 ? 1 : 0, brake: sp > 13 ? 0.6 : 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
   }
-  const c = drive(b, route, style);
+  const c = drive(b, route, style, avoid?.(b, style.lineOffset) ?? 0);
   c.bump = st.aggression > 0.6 && Math.random() < 0.004;
   return c;
 }

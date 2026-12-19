@@ -4,6 +4,17 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V5 (19 December 2026)
+
+### Added
+- **Coconuts to collect.** Trails of green drinking coconuts float over the road all the way down: in lines, weaves and lane switches, down the shortcut, and some in the far lane where the traffic comes up. Your count shows under the timer, each one plays a little pluck that rises in pitch through a trail, and the results screen shows your total and your best ever.
+- **People everywhere.** Tourists and locals walk and jog up and down the whole hill on both sides of the road. In Chalong, shoppers walk in and out of the shops, shopkeepers stand out front, and people stroll the pavements. There are tourists at the elephant camps, crowds and monks at the Big Buddha and the start, and staff and customers at the cafés, viewpoints and other real roadside places. People step out of the way of a bike.
+- **Traffic.** Cars, pickups, tuk tuks and scooters come up the hill in their own lane (Thailand drives on the left, so that is on your right going down). Slow scooters ride down ahead of you to overtake, and cyclists grind up the climb. Drivers slow down, pull over in the bends and hoot if you're in their way, but hitting one knocks you off. The rival riders steer round the traffic too.
+
+### Changed
+- On phones the progress bar sits a little lower, to make room for the coconut counter.
+- The scooter riders' helmets no longer hide their faces.
+
 ## V4 (18 December 2026)
 
 ### Added

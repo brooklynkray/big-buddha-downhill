@@ -13,6 +13,9 @@ import { Obstacles, RIVALS, makeRider, aiControls, riderContacts, updateModel, t
 import { Overlay, resultsTable } from './game/menu';
 import { BUDDHA_PLATFORM } from './world/landmarks';
 import { setupTouch, showTouchPad } from './game/touch';
+import { Crowd } from './world/people';
+import { Traffic } from './game/traffic';
+import { Coconuts } from './game/coconuts';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -60,6 +63,17 @@ for (const p of world.props.poles) obstacles.addCircle(p.x, p.z, 0.3);
 for (const r of world.props.rails) obstacles.addSeg(r.a.x, r.a.z, r.b.x, r.b.z);
 for (const b of world.buildings) obstacles.addPoly(b.poly);
 for (const f of world.placeFootprints) obstacles.addPoly(f);
+
+// ---- roadside life, traffic and coconuts
+const roadY = (s: number) => route.pointAt(s).y;
+const crowd = new Crowd({ route, height: H, buildings: world.buildings, townFrom: 4300, density: settings.quality === 'low' ? 0.5 : 1, landmarks: world.landmarks, places: world.places });
+scene.add(crowd.group);
+const traffic = new Traffic(route, roadY);
+scene.add(traffic.group);
+traffic.onHorn = (v) => { const d = v.obj.position.distanceTo(player.bike.pos); audio?.sfx.horn(v.kind === 'scooter' ? 1.5 : v.kind === 'tuk' ? 1.2 : 1, Math.max(0.15, 1 - d / 40)); };
+const coconuts = new Coconuts(route, world.shortcuts, roadY);
+scene.add(coconuts.mesh);
+console.log('people', crowd.count, 'coconuts', coconuts.total);
 
 const chase = new ChaseCam(camera);
 const fly = new FlyCam(camera, canvas);
@@ -129,6 +143,7 @@ function newRace() {
   placeAt(player, grid[0][0], params.has('s') ? 0 : grid[0][1]);
   rivals.forEach((r, i) => placeAt(r, grid[i + 1][0], grid[i + 1][1]));
   chase.snap();
+  traffic.reset(); coconuts.reset();
   overlay.hide(); hud.setVisible(true);
   phase = params.has('s') || params.has('shot') ? 'race' : 'countdown';
   clock = 0; raceTime = 0;
@@ -170,7 +185,7 @@ function controlsScreen() {
   overlay.show('CONTROLS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.8">
     Steer <b>A D / ← →</b> · left stick<br>Ride forward <b>W / ↑</b> · stick up, RT or Ⓐ: pedals, then tucks by itself when fast<br>Brake <b>S / ↓</b> · stick down, LT or Ⓑ<br>
     Tuck only (coast) <b>Shift</b> · bumpers &nbsp; Barge <b>Space</b> · Ⓧ<br>Restart <b>R</b> · Back &nbsp; Pause <b>Esc</b> · Start<br>
-    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br>Phone / iPad: stick on the left (sideways steers, up rides, down brakes); GO, BRAKE and BARGE on the right; ❚❚ to pause<br><i>Look for the wooden SHORTCUT signs and the kickers.</i></div>`);
+    Next track <b>N</b> &nbsp; Music on/off <b>M</b><br>Phone / iPad: stick on the left (sideways steers, up rides, down brakes); GO, BRAKE and BARGE on the right; ❚❚ to pause<br><i>Collect the 🥥 coconuts. Look for the wooden SHORTCUT signs and the kickers. Oncoming traffic stays on its side (Thailand drives on the left): mind it in the bends.</i></div>`);
 }
 function pauseMenu() {
   phase = 'paused';
@@ -190,7 +205,10 @@ function resultsScreen() {
     .sort((a, b) => (a.time ?? 1e9 + (a.dnfS ?? 0)) - (b.time ?? 1e9 + (b.dnfS ?? 0)));
   const place = rows.findIndex((r) => r.me) + 1;
   const title = settings.rivals ? (place === 1 ? 'YOU WIN!' : `${ordinal(place)} PLACE`) : 'FINISH!';
-  overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, [
+  const bestNuts = Number(localStorage.getItem('bbd-coconuts') ?? 0);
+  if (coconuts.collected > bestNuts) localStorage.setItem('bbd-coconuts', String(coconuts.collected));
+  const nuts = `🥥 ${coconuts.collected} / ${coconuts.total} coconuts${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : bestNuts ? ` · best ${Math.max(bestNuts, coconuts.collected)}` : ''}`;
+  overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong<br>${nuts}`, [
     { label: 'Ride again', ok: () => newRace() },
     { label: 'Title', ok: () => titleMenu() },
   ], resultsTable(rows, isBest ? raceTime : best));
@@ -243,12 +261,12 @@ function stepRace(dt: number, c: Controls) {
       }
       if (phase === 'countdown') return NONE;
       if (r.finished !== undefined) return { ...NONE, brake: 0.5 };
-      return aiControls(r, route, world.shortcuts, r.bike.s - player.bike.s);
+      return aiControls(r, route, world.shortcuts, r.bike.s - player.bike.s, (b, line) => traffic.avoid(b, line));
     });
     riders.forEach((r, i) => {
       r.tuck = controls[i].tuck;
       r.bike.step(FIXED, controls[i], r.ground);
-      const hit = obstacles.resolve(r.bike);
+      const hit = Math.max(obstacles.resolve(r.bike), traffic.resolve(r.bike));
       if (hit > 9 && r.bike.crashed <= 0) { r.bike.crashed = 1.6; if (r === player) audio?.sfx.crash(); }
       else if (hit > 3 && r === player) audio?.sfx.thump(hit / 12);
     });
@@ -288,7 +306,12 @@ function frame(now: number) {
     raceTime += dt;
   }
 
-  if (!freeze && !fly.enabled && (phase === 'countdown' || phase === 'race' || phase === 'finished')) stepRace(dt, c);
+  const riding = !freeze && !fly.enabled && (phase === 'countdown' || phase === 'race' || phase === 'finished');
+  if (riding) stepRace(dt, c);
+  if (riding && phase !== 'countdown') traffic.update(dt, player.bike.s, riders.map((r) => r.bike), player.bike);
+  crowd.update(freeze ? 0 : dt, phase === 'menu' || fly.enabled ? camera.position : player.bike.pos, riders.map((r) => r.bike));
+  const got = coconuts.update(freeze ? 0 : dt, phase === 'race' && player.finished === undefined ? player.bike : null);
+  if (got) { audio?.sfx.coconut(coconuts.collected); hud.bumpCoconuts(); }
   if (phase === 'race' && player.finished !== undefined) {
     phase = 'finished'; clock = 0; hud.show('FINISH!', fmtTime(player.finished));
     setTimeout(() => { if (phase === 'finished') { hud.show(''); resultsScreen(); } }, 2200);
@@ -321,6 +344,7 @@ function frame(now: number) {
     hud.update({
       speed: player.bike.speed, time: raceTime, s: player.bike.s,
       dots: [...rivals.filter(() => settings.rivals).map((r) => ({ x: r.bike.pos.x, z: r.bike.pos.z, me: false })), { x: player.bike.pos.x, z: player.bike.pos.z, me: true }],
+      coconuts: `🥥 ${coconuts.collected}`,
       place: settings.rivals ? `P${place} / ${riders.length} · ${Math.max(0, (route.length - player.bike.s) / 1000).toFixed(2)} km to go` : undefined,
     });
   }
@@ -334,7 +358,7 @@ Object.assign(window, { __scene: scene, __renderInfo: () => ({ calls: renderer.i
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
-    player: player.bike, route, riders, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
+    player: player.bike, route, riders, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
     phase: () => phase,
     step: (sec: number, ctl: Partial<Controls> = {}) => {
       const base = { ...NONE, ...ctl };
@@ -345,15 +369,20 @@ Object.assign(window, {
     /** Ride the whole course on autopilot (optionally against rivals), in simulated time. */
     autoride: (maxSec = 900, withRivals = false, cuts = false) => {
       settings.rivals = withRivals; newRace(); phase = 'race';
+      let hits = 0; traffic.impacts = 0;
       let t = 0, vmax = 0, airs = 0, airMax = 0, off = 0, crashes = 0, wasAir = false, wasCrash = false;
       const style = { skill: 1, aggression: cuts ? 0.9 : 0.0, lineOffset: 0, cornerSpeed: 9 };
       player.ai = style;
       while (t < maxSec && riders.some((r) => r.finished === undefined)) {
         raceTime = t;
-        const ctl = cuts ? aiControls(player, route, world.shortcuts, 0) : drive(player.bike, route, style);
+        const ctl = cuts ? aiControls(player, route, world.shortcuts, 0, (b, l) => traffic.avoid(b, l)) : drive(player.bike, route, style, traffic.avoid(player.bike, 0));
         // reuse the race step but with the autopilot as the player's controls
         acc = FIXED; stepRace(0, ctl);
+        // traffic and coconuts run too, so the test covers them
+        traffic.update(FIXED, player.bike.s, riders.map((r) => r.bike), player.bike);
+        coconuts.update(FIXED, player.finished === undefined ? player.bike : null);
         const b = player.bike;
+        for (const v of traffic.list) if (v.obj.position.distanceTo(b.pos) < 2.2) hits++;
         if (player.finished === undefined) {
           vmax = Math.max(vmax, b.speed);
           if (!b.onGround && !wasAir) airs++;
@@ -367,7 +396,7 @@ Object.assign(window, {
       }
       player.ai = undefined;
       return {
-        time: player.finished ?? t, finished: player.finished !== undefined, vmaxKmh: vmax * 3.6, airs, airMax, offRoadSec: off, crashes,
+        time: player.finished ?? t, finished: player.finished !== undefined, coconuts: `${coconuts.collected}/${coconuts.total}`, trafficContactFrames: hits, trafficImpacts: traffic.impacts, vmaxKmh: vmax * 3.6, airs, airMax, offRoadSec: off, crashes,
         field: riders.map((r) => ({ name: r.name, time: r.finished ?? null, s: Math.round(r.bike.s) })),
       };
     },

@@ -53,6 +53,16 @@ Living handover file. A new session should read this first, then `git log --onel
 - Controls: forward pedals then auto-tucks above 30 km/h; touch analog stick (up rides, down brakes).
 - Touch input uses plain touch events on iOS (pointer capture may leave the stick dead on iPhones, reported 2026-12-18); pointer events elsewhere. A thumb landing near the stick still grabs it. Touch ids can be negative in iOS Safari (iPhone and iPad): never use -1 as "no finger" (it left the stick dead, fixed d7052c8).
 
+## Life on the road, coconuts (V5, 2026-12-19)
+- src/world/people.ts (Crowd) + src/models/person.ts: ~660 instanced people, one draw call per outfit; limbs swing in the vertex shader (aWalk = phase, stride; >1.5 = running). Each person loops waypoints; shop stops are hidden (inside). Nobody may stand on the road surface. Brooklyn asked for walkers and joggers anywhere on the hill, not only by buildings.
+- src/game/traffic.ts: uphill cars/pickups/tuk tuks/scooters at lateral +2.25/+2.9 (drive on the left), downhill scooters at -2.7, climbing cyclists. Vehicles brake, hoot and pull to the edge for bikes; rivals use `traffic.avoid` (checks their real lateral, not only their line). Collisions via `traffic.resolve`.
+- src/game/coconuts.ts: ~275 coconuts; collected by the player only; best count in localStorage `bbd-coconuts`. Brooklyn first suggested Chang/Singha bottles; declined (real brands, beer, kids play it) and they chose coconuts.
+- `node tools/ride.mjs` now also reports coconuts and traffic impacts. Expect solo ~5:20 to 5:50, field ~5:25 to 5:50 (traffic is random).
+- tools/touchtest.mjs sometimes fails with "Unable to capture screenshot" at iPad size (headless capture flake, also seen as passing on rerun); fps unchanged.
+
+## Ideas asked for, not started
+- Leaderboard and online racing (Brooklyn's daughter asked, 2026-12-19). Needs a small backend; see conversation notes when picked up.
+
 ## Known issues / next steps
 - Only one real hairpin exists, so there is one shortcut (858 to 1154 m). More could come from OSM side sois that rejoin the route.
 - Landmark buildings are lookalike blockouts placed at OSM positions; none has been checked against street-level photos yet.

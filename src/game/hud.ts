@@ -8,20 +8,20 @@ export const fmtTime = (t: number) => {
 
 export class Hud {
   private el: HTMLElement;
-  private speed: HTMLElement; private time: HTMLElement; private prog: HTMLElement; private banner: HTMLElement; private sub: HTMLElement; private pos: HTMLElement;
+  private speed: HTMLElement; private time: HTMLElement; private prog: HTMLElement; private banner: HTMLElement; private sub: HTMLElement; private pos: HTMLElement; private nuts: HTMLElement;
   private map: HTMLCanvasElement; private mapBg?: ImageData; private mapXf?: (x: number, z: number) => [number, number];
 
   constructor(private route: Route) {
     this.el = document.getElementById('hud')!;
     this.el.innerHTML = `
-      <div class="hud-tl"><div class="hud-time" id="h-time">0:00.00</div><div class="hud-pos" id="h-pos"></div></div>
+      <div class="hud-tl"><div class="hud-time" id="h-time">0:00.00</div><div class="hud-pos" id="h-pos"></div><div class="hud-nuts" id="h-nuts"></div></div>
       <div class="hud-br"><div class="hud-speed" id="h-speed">0</div><div class="hud-unit">km/h</div></div>
       <div class="hud-prog"><div id="h-prog"></div></div>
       <canvas class="hud-map" id="h-map" width="220" height="110"></canvas>
       <div class="hud-banner" id="h-banner"></div><div class="hud-sub" id="h-sub"></div>`;
     this.speed = document.getElementById('h-speed')!; this.time = document.getElementById('h-time')!;
     this.prog = document.getElementById('h-prog')!; this.banner = document.getElementById('h-banner')!;
-    this.sub = document.getElementById('h-sub')!; this.pos = document.getElementById('h-pos')!;
+    this.sub = document.getElementById('h-sub')!; this.pos = document.getElementById('h-pos')!; this.nuts = document.getElementById('h-nuts')!;
     this.map = document.getElementById('h-map') as HTMLCanvasElement;
     this.drawMapBg();
   }
@@ -39,7 +39,8 @@ export class Hud {
     this.mapBg = c.getImageData(0, 0, this.map.width, this.map.height);
   }
 
-  update(o: { speed: number; time: number; s: number; dots: { x: number; z: number; me: boolean }[]; place?: string }) {
+  update(o: { speed: number; time: number; s: number; dots: { x: number; z: number; me: boolean }[]; place?: string; coconuts?: string }) {
+    if (o.coconuts !== undefined && this.nuts.textContent !== o.coconuts) this.nuts.textContent = o.coconuts;
     this.speed.textContent = String(Math.round(o.speed * 3.6));
     this.time.textContent = fmtTime(o.time);
     this.prog.style.width = `${(100 * Math.min(1, o.s / this.route.length)).toFixed(1)}%`;
@@ -61,5 +62,7 @@ export class Hud {
     t.textContent = text; t.style.opacity = '1';
     clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => { t!.style.opacity = '0'; }, 3500);
   }
+  /** little pop on the coconut counter when one is collected */
+  bumpCoconuts() { this.nuts.classList.remove('pop'); void this.nuts.offsetWidth; this.nuts.classList.add('pop'); }
   setVisible(v: boolean) { this.el.style.display = v ? '' : 'none'; }
 }

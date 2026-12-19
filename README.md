@@ -28,6 +28,8 @@ An arcade downhill mountain-bike race down the real road from the **Big Buddha i
    - **❚❚** (top): pause
 
 Tips:
+- Collect the 🥥 **coconuts** floating over the road. Your count is under the timer, and the results screen shows your best. Some trails sit in the far lane, where the traffic comes up the hill.
+- Watch for **oncoming traffic** in the right-hand lane. Drivers slow down and hoot if you're in their way, but hitting one knocks you off.
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
 - It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail** and reload.
 - The first load downloads about 2 MB, so give it a few seconds on mobile data.
@@ -64,6 +66,7 @@ The version number is shown at the bottom of the game screen. See the **[changel
 | Where the landmarks are: Big Buddha car park, elephant camps, Tiger Park, ATV places, rabbit cafe, cafes, 7-Eleven and Mini Big C spots | What those places look like close up: lookalike blockouts, original signs, no real logos |
 | About 60 more real roadside places at their mapped spots: the Chalong Bay viewpoint and other lookouts, the zipline, Mountain Breeze, Noi's, the reggae bar, Greek Kitchen and its flower mural, the art shops, pharmacies, laundries, food shops, guest houses and more. A building OpenStreetMap says is a pharmacy gets a pharmacy sign, and so on | Their real look: they're simple stalls and shop fronts with plain lettering (real names for independent places, generic signs for chains) |
 | Brown tourist signs on the way down, with true distances to Chalong and back up to the Big Buddha | |
+| The kind of life on the road: tourists walking and jogging up and down the hill, people in and out of the Chalong shops, visitors at the elephant camps, monks at the Big Buddha, and cars, pickups, tuk tuks, scooters and cyclists coming up on their own side (Thailand drives on the left) | Who and how many: the people and traffic are made up and placed by the game, not counted from anywhere |
 | Building footprints from OpenStreetMap | Building detail, colours and signage of individual buildings |
 | The Big Buddha's pose, emblem and setting, modelled from photos | Fine detail of the statue's face and robe |
 

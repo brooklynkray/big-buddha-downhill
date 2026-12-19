@@ -64,4 +64,28 @@ export class Sfx {
   }
 
   crash() { this.thump(1); for (let i = 0; i < 6; i++) this.click(this.ctx.currentTime + i * 0.03, 0.2); }
+
+  /** bright two-note pluck, rising a little with each coconut in a quick run */
+  private nutRun = 0; private nutLast = 0;
+  coconut(_count: number) {
+    const t = this.ctx.currentTime;
+    this.nutRun = t - this.nutLast < 0.9 ? Math.min(this.nutRun + 1, 7) : 0; this.nutLast = t;
+    const base = 660 * Math.pow(2, this.nutRun / 12 * 2);
+    [0, 0.06].forEach((dt, k) => {
+      const o = this.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = base * (k ? 1.5 : 1);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(0.35, t + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.18);
+      o.connect(g); g.connect(this.out); o.start(t + dt); o.stop(t + dt + 0.2);
+    });
+  }
+
+  /** a car (pitch 1), tuk tuk (1.2) or scooter (1.5) hooting twice; vol 0..1 by distance */
+  horn(pitch: number, vol: number) {
+    const t = this.ctx.currentTime;
+    for (const [at, len] of [[0, 0.16], [0.24, 0.3]]) {
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + at + 0.02);
+      g.gain.setValueAtTime(0.22 * vol, t + at + len - 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.connect(g); g.connect(this.out);
+      for (const f of [400, 500]) { const o = this.ctx.createOscillator(); o.type = 'square'; o.frequency.value = f * pitch; o.connect(lp); o.start(t + at); o.stop(t + at + len + 0.02); }
+    }
+  }
 }
