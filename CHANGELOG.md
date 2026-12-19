@@ -4,6 +4,11 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V8 (19 December 2026)
+
+### Added
+- A Big Buddha app icon. On iPhone or iPad, open the game in Safari, tap Share, then **Add to Home Screen**: it gets its own icon, opens full screen like an app and always loads the newest version.
+
 ## V7 (19 December 2026)
 
 ### Changed
