@@ -7,9 +7,10 @@ export class Overlay {
   readonly el: HTMLDivElement;
   private items: MenuItem[] = [];
   private sel = 0;
-  private title = '';
+  title = '';
   private sub = '';
   private extra = '';
+  private shown = 0; // bumped by show(), so nav() knows an action already drew a new screen
 
   constructor() {
     this.el = document.createElement('div');
@@ -20,7 +21,7 @@ export class Overlay {
   hide() { this.el.style.display = 'none'; }
 
   show(title: string, sub: string, items: MenuItem[], extra = '') {
-    this.title = title; this.sub = sub; this.items = items; this.extra = extra; this.sel = 0;
+    this.title = title; this.sub = sub; this.items = items; this.extra = extra; this.sel = 0; this.shown++;
     this.el.style.display = '';
     this.render();
   }
@@ -29,14 +30,20 @@ export class Overlay {
     if (!this.open) return;
     for (const k of keys) {
       const it = this.items[this.sel];
+      const before = this.shown;
       if (k === 'up') this.sel = (this.sel + this.items.length - 1) % this.items.length;
       else if (k === 'down') this.sel = (this.sel + 1) % this.items.length;
       else if (k === 'left') it?.left?.();
       else if (k === 'right') it?.right?.();
       else if (k === 'ok') { (it?.ok ?? it?.right)?.(); }
-      this.render();
+      // an action that opened another screen has drawn it already (and may have focused a text box in it)
+      if (this.shown === before) this.render();
     }
   }
+
+  /** Swap the extra content (e.g. when the leaderboard arrives) without moving the selection. */
+  setExtra(extra: string) { this.extra = extra; this.render(); }
+  get screen() { return this.shown; }
 
   private render() {
     this.el.innerHTML = `

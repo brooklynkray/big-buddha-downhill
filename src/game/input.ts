@@ -4,7 +4,9 @@ export interface Controls { steer: number; pedal: number; brake: number; tuck: b
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
+const typing = (e: Event) => (e.target as HTMLElement | null)?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
+  if (typing(e)) return; // typing a nickname must not ride the bike or move the menu
   if (!keys.has(e.code)) pressed.add(e.code);
   keys.add(e.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -80,6 +82,7 @@ export function readControls(): Controls {
 // Menu navigation (edge-triggered): arrows / WASD / d-pad / stick, Enter / A to confirm, Esc / B to go back.
 const navQ: string[] = [];
 addEventListener('keydown', (e) => {
+  if (typing(e)) return;
   const m: Record<string, string> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' };
   if (m[e.code] && !e.repeat) navQ.push(m[e.code]);
 });

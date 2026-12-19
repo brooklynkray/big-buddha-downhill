@@ -82,3 +82,9 @@ body.touch .hud-prog { right: auto; width: 38vw; }
 .hud-nuts.pop { animation: nutpop .35s ease-out; }
 @keyframes nutpop { 0% { transform: scale(1.45); color: #b6ff5c; } 100% { transform: scale(1); color: #fff; } }
 @media (max-height: 500px) { .hud-nuts { font-size: 16px; } }
+/* ---- leaderboard: nickname box and board */
+.ov-input { display: block; font: italic 800 26px 'Trebuchet MS', sans-serif; padding: 8px 14px; margin: 0 0 6px; width: min(360px, 70vw); box-sizing: border-box;
+  border: 3px solid #ffd400; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; outline: none; -webkit-user-select: text; user-select: text; }
+.ov-err { font: italic 700 16px 'Trebuchet MS', sans-serif; color: #ff8a80; min-height: 22px; margin-bottom: 8px; }
+.ov-board td:nth-child(4) { opacity: .85; }
+@media (max-height: 500px) { .ov-input { font-size: 18px; padding: 5px 10px; } .ov-board { font-size: 15px; } .ov-board td { padding: 1px 10px; } }

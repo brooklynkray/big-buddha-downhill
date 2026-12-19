@@ -16,6 +16,7 @@ import { setupTouch, showTouchPad } from './game/touch';
 import { Crowd } from './world/people';
 import { Traffic } from './game/traffic';
 import { Coconuts } from './game/coconuts';
+import { leaderboardOn, submitScore, fetchBoard, getName, setName, cleanName, nameOk, esc, type BoardMode, type BoardRow } from './game/leaderboard';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -108,7 +109,7 @@ function startAudio() {
 }
 addEventListener('keydown', (e) => {
   startAudio();
-  if (!audio) return;
+  if (!audio || (e.target as HTMLElement | null)?.tagName === 'INPUT') return;
   if (e.code === 'KeyM') { settings.music = !settings.music; saveSettings(); audio.music.setVolume(settings.music ? 0.55 : 0); hud.toast(settings.music ? 'Music on' : 'Music off'); }
   if (e.code === 'KeyN') { audio.music.next(); settings.track = audio.music.index; saveSettings(); hud.toast(`♪ ${audio.music.trackNames[audio.music.index]}`); }
 });
@@ -131,6 +132,8 @@ function placeAt(r: Rider, s: number, lateral = 0) {
 type Phase = 'menu' | 'countdown' | 'race' | 'paused' | 'finished';
 let phase: Phase = 'menu';
 let clock = 0, raceTime = 0;
+// race clock passing every 500 m, sent with a leaderboard score so the server can check the ride is believable
+let splits: number[] = [];
 const startS = Number(params.get('s') ?? 4);
 const bestKey = () => (settings.rivals ? 'bbd-best' : 'bbd-best-tt');
 const getBest = () => Number(localStorage.getItem(bestKey()) ?? 0) || null;
@@ -143,7 +146,7 @@ function newRace() {
   placeAt(player, grid[0][0], params.has('s') ? 0 : grid[0][1]);
   rivals.forEach((r, i) => placeAt(r, grid[i + 1][0], grid[i + 1][1]));
   chase.snap();
-  traffic.reset(); coconuts.reset();
+  traffic.reset(); coconuts.reset(); splits = [];
   overlay.hide(); hud.setVisible(true);
   phase = params.has('s') || params.has('shot') ? 'race' : 'countdown';
   clock = 0; raceTime = 0;
@@ -158,6 +161,7 @@ function titleMenu() {
     { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
     { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)') + (settings.quality !== loadedQuality ? ' · fully on next load' : ''), left: () => toggleQuality(), right: () => toggleQuality() },
+    ...(leaderboardOn() ? [{ label: 'Leaderboard', ok: () => leaderboardScreen(boardMode(), () => titleMenu()) }] : []),
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
   ], `${audio && audio.ctx.state === 'running' ? '' : '<div id="sound-hint" class="ov-sound">🔊 Tap or press any key for sound</div>'}<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
@@ -197,6 +201,10 @@ function pauseMenu() {
     { label: 'Quit to title', ok: () => titleMenu() },
   ]);
 }
+// a full ride from the start line (not a ?s= test start), timed by the game: allowed on the online board
+const boardMode = (): BoardMode => (settings.rivals ? 'race' : 'solo');
+const BOARD_ERR: Record<string, string> = { name: 'That name is not allowed. Try another.', busy: 'Too many times sent. Wait a moment.', time: 'This time could not be checked.', splits: 'This ride could not be checked.' };
+
 function resultsScreen() {
   const best = getBest();
   const isBest = !best || raceTime < best;
@@ -208,10 +216,67 @@ function resultsScreen() {
   const bestNuts = Number(localStorage.getItem('bbd-coconuts') ?? 0);
   if (coconuts.collected > bestNuts) localStorage.setItem('bbd-coconuts', String(coconuts.collected));
   const nuts = `🥥 ${coconuts.collected} / ${coconuts.total} coconuts${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : bestNuts ? ` · best ${Math.max(bestNuts, coconuts.collected)}` : ''}`;
-  overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong<br>${nuts}`, [
-    { label: 'Ride again', ok: () => newRace() },
-    { label: 'Title', ok: () => titleMenu() },
-  ], resultsTable(rows, isBest ? raceTime : best));
+  const run = { time: player.finished ?? raceTime, nuts: coconuts.collected, splits: [...splits], mode: boardMode(), posted: false };
+  const table = resultsTable(rows, isBest ? raceTime : best);
+  let line = '';
+  const show = () => {
+    const items = [{ label: 'Ride again', ok: () => newRace() }];
+    if (canPostRun() && !run.posted) items.push({ label: getName() ? 'Post my time' : 'Put me on the leaderboard', ok: () => (getName() ? post() : nameScreen(() => { show(); if (getName()) post(); })) });
+    if (leaderboardOn()) items.push({ label: 'Leaderboard', ok: () => leaderboardScreen(run.mode, () => show()) });
+    items.push({ label: 'Title', ok: () => titleMenu() });
+    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong<br>${nuts}`, items, table + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
+  };
+  const canPostRun = () => leaderboardOn() && run.splits.length === 11 && !params.has('s') && !params.has('shot') && !fly.enabled;
+  const post = () => {
+    line = '🌍 Sending your time…'; show();
+    submitScore({ name: getName(), mode: run.mode, timeMs: run.time * 1000, coconuts: run.nuts, splits: run.splits, version: Number(__RELEASE__) || 0 })
+      .then((r) => {
+        if (r.ok) { run.posted = true; line = `🌍 You're <b>#${r.rank}</b> of ${r.players} on the ${run.mode === 'race' ? 'race' : 'time trial'} leaderboard`; }
+        else { line = `🌍 ${BOARD_ERR[r.error] ?? 'The leaderboard said no.'}`; if (r.error === 'name') setName(''); }
+      })
+      .catch(() => { line = '🌍 Could not reach the leaderboard. Check your signal and try again.'; })
+      .finally(() => { if (overlay.open && overlay.title === title) show(); });
+  };
+  show();
+  if (canPostRun() && getName()) post();
+}
+
+/** Nickname for the online leaderboard. */
+function nameScreen(after: () => void, draft = getName(), err = '') {
+  overlay.show('YOUR NAME', 'For the online leaderboard. Use a nickname, not your real name.', [
+    { label: 'Save', ok: () => save() },
+    { label: 'Cancel', ok: () => after() },
+  ], `<input id="nick" class="ov-input" maxlength="14" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="e.g. Speedy Fon" value="${esc(draft)}">
+     <div class="ov-err">${esc(err)}</div>`);
+  const inp = document.getElementById('nick') as HTMLInputElement;
+  inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
+  function save() {
+    const v = cleanName(inp.value);
+    if (!nameOk(v)) { nameScreen(after, v, '2 to 14 letters or numbers (spaces, - _ . are fine too)'); return; }
+    setName(v); after();
+  }
+}
+
+/** Top ten for a mode, fetched live. */
+function leaderboardScreen(mode: BoardMode, back: () => void) {
+  const label = mode === 'race' ? 'Race against 5 rivals' : 'Time trial (no rivals)';
+  overlay.show('LEADERBOARD', 'Fastest riders worldwide · each rider once, by their best time', [
+    { label: 'Mode', value: () => label, left: () => leaderboardScreen(mode === 'race' ? 'solo' : 'race', back), right: () => leaderboardScreen(mode === 'race' ? 'solo' : 'race', back) },
+    { label: 'Your name', value: () => getName() || 'not set', ok: () => nameScreen(() => leaderboardScreen(mode, back)) },
+    { label: 'Back', ok: () => back() },
+  ], '<div class="ov-best">Loading…</div>');
+  const screen = overlay.screen;
+  fetchBoard(mode).then((rows: BoardRow[]) => {
+    if (overlay.screen !== screen) return;
+    if (!rows.length) { overlay.setExtra('<div class="ov-best">No times yet. Be the first!</div>'); return; }
+    let prev = 0;
+    const tr = rows.map((r) => {
+      const gap = r.rank > prev + 1 && prev > 0 ? '<tr><td colspan="4">…</td></tr>' : ''; prev = r.rank;
+      return `${gap}<tr class="${r.is_me ? 'me' : ''}"><td>${r.rank}</td><td>${esc(r.name)}</td><td>${fmtTime(r.time_ms / 1000)}</td><td>🥥 ${r.coconuts}</td></tr>`;
+    }).join('');
+    overlay.setExtra(`<table class="ov-table ov-board">${tr}</table><div class="ov-credit">${rows[0].players} rider${rows[0].players === 1 ? '' : 's'} so far</div>`);
+  }).catch(() => { if (overlay.screen === screen) overlay.setExtra('<div class="ov-best">Could not reach the leaderboard. Check your signal.</div>'); });
 }
 const ordinal = (n: number) => `${n}${n === 1 ? 'ST' : n === 2 ? 'ND' : n === 3 ? 'RD' : 'TH'}`;
 
@@ -272,6 +337,7 @@ function stepRace(dt: number, c: Controls) {
     });
     riderContacts(riders, controls, FIXED, (a, b) => { if (a === player || b === player) audio?.sfx.thump(0.6); });
     for (const r of riders) {
+      if (r === player && phase === 'race' && r.finished === undefined) while (splits.length < 11 && r.bike.s >= (splits.length + 1) * 500) splits.push(raceTime * 1000);
       if (r.finished === undefined && phase === 'race' && r.bike.s >= route.length - 3) r.finished = raceTime;
       const pr = route.project(r.bike.pos, r.bike.s);
       if ((pr.dist > 70 && !r.ground.inCut()) || Number.isNaN(r.bike.pos.y)) placeAt(r, pr.s);
