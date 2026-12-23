@@ -16,10 +16,12 @@ export class Banter {
   adult = false; voices = true;
   private bank = new Map<string, AudioBuffer>(); private marks: Record<string, [number, number, string]> = {}; private asked = new Set<string>(); private last = new Map<string, string>(); private el: HTMLElement; private live: { r: Rider; el: HTMLElement; t: number }[] = [];
   private bars: { el: HTMLElement; name: HTMLElement; bar: HTMLElement; r: Rider | null; g: number }[] = []; private queue: { t: number; f: () => void }[] = []; private v = new THREE.Vector3();
-  constructor(parent: HTMLElement, private sound: () => { ctx: AudioContext; out: AudioNode } | null) {
-    this.el = document.createElement('div'); this.el.className = 'h-over'; parent.prepend(this.el);
-    for (let i = 0; i < 6; i++) { const el = document.createElement('div'); el.className = 'h-tag'; el.innerHTML = '<span></span><i><u></u></i>'; this.el.append(el); this.bars.push({ el, name: el.children[0] as HTMLElement, bar: el.querySelector('u')!, r: null, g: -1 }); }
+  constructor(parent: HTMLElement, tags: number, private sound: () => { ctx: AudioContext; out: AudioNode } | null) {
+    addEventListener('resize', this.size); this.el = document.createElement('div'); this.el.className = 'h-over'; parent.prepend(this.el);
+    for (let i = 0; i < tags; i++) { const el = document.createElement('div'); el.className = 'h-tag'; el.innerHTML = '<span></span><i><u></u></i>'; this.el.append(el); this.bars.push({ el, name: el.children[0] as HTMLElement, bar: el.querySelector('u')!, r: null, g: -1 }); }
   }
+  // asking the page for its size after moving things makes it work everything out again, so it is asked once
+  private w = innerWidth; private h = innerHeight; private size = () => { this.w = innerWidth; this.h = innerHeight; };
   /** Voices are fetched once there is sound, and the rude ones only if somebody asked for them. */
   private load() {
     const s = this.sound(); if (!s || !this.voices) return;
@@ -40,7 +42,7 @@ export class Banter {
   }
   clear() { for (const l of this.live) l.el.remove(); this.live = []; this.queue = []; for (const b of this.bars) b.el.style.display = 'none'; }
   private put(el: HTMLElement, r: Rider, up: number, cam: THREE.Camera): boolean {
-    const v = this.v.copy(r.model.root.position); v.y += up; v.project(cam); const ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${((v.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - v.y) * innerHeight / 2).toFixed(1)}px) translate(-50%,-100%)`; return ok;
+    const v = this.v.copy(r.model.root.position); v.y += up; v.project(cam); const ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; const show = ok ? '' : 'none'; if (el.style.display !== show) el.style.display = show; if (ok) el.style.transform = `translate(${((v.x + 1) * this.w / 2).toFixed(1)}px,${((1 - v.y) * this.h / 2).toFixed(1)}px) translate(-50%,-100%)`; return ok;
   }
   update(dt: number, riders: Rider[], me: Rider, cam: THREE.Camera, fighting: boolean) {
     this.load();

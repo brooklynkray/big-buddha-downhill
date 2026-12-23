@@ -1,5 +1,6 @@
 // Race layer: per-rider ground lookup (aware of shortcuts and kickers), rivals, collisions and bumping.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 import { Bike, TRICKS, type Ground } from './bike';
 import { curvature, drive, type AiStyle } from './ai';
 import type { Controls } from './input';
@@ -135,6 +136,15 @@ export const RIVALS: { name: string; colours: RiderColours; style: AiStyle; hair
   { name: 'Dutch', colours: { jersey: 0xff7f11, pants: 0x1f2f4f, helmet: 0xffffff, frame: 0xff7f11, accent: 0x1f2f4f, name: 'Dutch', number: 14, skin: 0xe8c0a0 }, style: { skill: 0.98, aggression: 0.45, lineOffset: -0.3, cornerSpeed: 9 } },
   { name: 'Mali', hair: true, colours: { jersey: 0xb8e04a, pants: 0x23302a, helmet: 0x23302a, frame: 0xb8e04a, accent: 0xff4fa0, name: 'Mali', number: 21, skin: 0xb98058 }, style: { skill: 0.92, aggression: 0.55, lineOffset: 1.5, cornerSpeed: 9 } },
   { name: 'Spanner', colours: { jersey: 0x5a6068, pants: 0x2a2d32, helmet: 0xff5a1f, frame: 0x5a6068, accent: 0xff5a1f, name: 'Spanner', number: 8, skin: 0xdcae8c }, style: { skill: 0.91, aggression: 0.75, lineOffset: -1.6, cornerSpeed: 9 } },
+  // the rest of the big Ultra field
+  { name: 'Som', hair: true, colours: { jersey: 0x2fb7c9, pants: 0x14262c, helmet: 0xff8a3d, frame: 0x2fb7c9, accent: 0xff8a3d, name: 'Som', number: 31, skin: 0xb98058 }, style: { skill: 1.01, aggression: 0.5, lineOffset: -2.5, cornerSpeed: 9 } },
+  { name: 'Gaz', colours: { jersey: 0x3d2f7a, pants: 0x18181c, helmet: 0xf0f0f0, frame: 0xc9c9d2, accent: 0xffa630, name: 'Gaz', number: 77, skin: 0xe2b494 }, style: { skill: 0.92, aggression: 0.95, lineOffset: 2.4, cornerSpeed: 9 } },
+  { name: 'Chai', colours: { jersey: 0xb5562a, pants: 0x2b1a12, helmet: 0xf1dcb4, frame: 0x7a3a1c, accent: 0xf1dcb4, name: 'Chai', number: 18, skin: 0xa87048 }, style: { skill: 0.99, aggression: 0.6, lineOffset: 0.8, cornerSpeed: 9 } },
+  { name: 'Bex', hair: true, colours: { jersey: 0xf5f0e6, pants: 0x1f1f24, helmet: 0xd81e5b, frame: 0xd81e5b, accent: 0x1f1f24, name: 'Bex', number: 5, skin: 0xe8c2a2 }, style: { skill: 1.0, aggression: 0.7, lineOffset: -0.2, cornerSpeed: 9 } },
+  { name: 'Otto', colours: { jersey: 0x222831, pants: 0x222831, helmet: 0xd7ff3e, frame: 0xd7ff3e, accent: 0xd7ff3e, name: 'Otto', number: 60, skin: 0xe4bd9c }, style: { skill: 0.96, aggression: 0.4, lineOffset: 1.0, cornerSpeed: 9 } },
+  { name: 'Nina', hair: true, colours: { jersey: 0x6fbf73, pants: 0x3a2a4a, helmet: 0xffffff, frame: 0x3a2a4a, accent: 0xffe066, name: 'Nina', number: 29, skin: 0x7a4c30 }, style: { skill: 0.94, aggression: 0.55, lineOffset: -1.1, cornerSpeed: 9 } },
+  { name: 'Turbo', colours: { jersey: 0xd32222, pants: 0xf2f2f2, helmet: 0xd32222, frame: 0xf2c21a, accent: 0xf2f2f2, name: 'Turbo', number: 1, skin: 0xb07a50 }, style: { skill: 1.05, aggression: 0.8, lineOffset: 2.6, cornerSpeed: 9 } },
+  { name: 'Pim', hair: true, colours: { jersey: 0xffb3d1, pants: 0x40304a, helmet: 0x7a4fd0, frame: 0x7a4fd0, accent: 0xffffff, name: 'Pim', number: 12, skin: 0xc08a5e }, style: { skill: 0.9, aggression: 0.45, lineOffset: 0.4, cornerSpeed: 9 } },
 ];
 
 export function makeRider(name: string, colours: RiderColours, route: Route, cuts: Shortcut[], height: (x: number, z: number) => number, ai?: AiStyle, o: { near?: boolean; ponytail?: boolean } = {}): Rider {
@@ -212,11 +222,12 @@ export function updateModel(r: Rider, dt = 1 / 60, cam?: THREE.Vector3, top?: (x
   const slip = Math.atan2(b.vel.x * b.right.x + b.vel.z * b.right.z, Math.max(3, b.vel.x * b.fwd.x + b.vel.z * b.fwd.z)); a.steer += (THREE.MathUtils.clamp(b.lean * 0.55 / (1 + sp * 0.06) + slip * 0.9, -0.5, 0.5) - a.steer) * ease(10);
   // stand both wheels on the road you can see, front and back, so neither one sinks in or floats
   let y = b.pos.y, pitch = b.pitch; a.down += ((b.onGround ? 1 : 0) - a.down) * ease(b.onGround ? 40 : 16);
-  if (top && a.down > 0.01) { const L = 0.62, at = (k: number) => top(b.pos.x + b.fwd.x * k, b.pos.z + b.fwd.z * k, b.s), m = at(0), lim = (v: number) => THREE.MathUtils.clamp(v, m - 0.55, m + 0.55), f = lim(at(L)), k = lim(at(-L)); y += ((f + k) / 2 - y) * a.down; pitch += (-Math.atan2(f - k, 2 * L) - pitch) * a.down; }
+  if (top && a.down > 0.01 && (r.model.root.visible || r.model.solo)) { const L = 0.62, at = (k: number) => top(b.pos.x + b.fwd.x * k, b.pos.z + b.fwd.z * k, b.s), m = at(0), lim = (v: number) => THREE.MathUtils.clamp(v, m - 0.55, m + 0.55), f = lim(at(L)), k = lim(at(-L)); y += ((f + k) / 2 - y) * a.down; pitch += (-Math.atan2(f - k, 2 * L) - pitch) * a.down; }
   p.yaw = b.yaw; p.lean = a.lean; p.pitch = pitch; p.spin = b.wheelSpin; p.pedal = b.pedalPhase; p.tuck = a.tuck; p.steer = a.steer; p.crouch = a.crouch; p.air = a.air; p.comp = Math.max(-0.02, a.comp); p.shift = a.shift; p.look = -a.lean * 0.35;
   p.trickKind = inTrick ? TRICKS[inTrick.kind].id : 0; p.trick = a.trick; p.roll = inTrick?.kind === 'table' ? hold * 1.0 : 0; p.flip = inTrick?.kind === 'flip' ? -THREE.MathUtils.smootherstep(u, 0, 1) * Math.PI * 2 : 0;
   const w = r.fight, sw = swingPose(w.swing), kick = w.swing?.kind === 'kick', mix = (k: number, v: number, rate: number) => k + (v - k) * ease(rate);
   p.side = w.swing ? w.swing.side : p.side; p.punch = kick ? 0 : sw.out; p.punchWind = kick ? 0 : sw.wind; p.kick = kick ? Math.max(0, sw.out + sw.wind * 0.35) : 0; p.flinch = mix(p.flinch, w.flinch, 22); p.fallSide = w.fall > 0 ? w.fallSide : w.flinchSide; p.fall = w.fall > 0 ? THREE.MathUtils.clamp(1 - w.fall / w.fallDur, 0.001, 1) : 0;
   p.fist = mix(p.fist, w.shout > 0.5 && !w.swing && w.fall <= 0 ? 1 : 0, 12); p.shake = p.fist ? Math.sin(performance.now() / 45) : 0;
-  const d = cam ? cam.distanceTo(b.pos) : 0; r.model.setLod(d < 13, d > 32); r.model.apply(); r.model.root.position.set(b.pos.x, y, b.pos.z);
+  const d = cam ? cam.distanceTo(b.pos) : 0; r.model.root.position.set(b.pos.x, y, b.pos.z); if (d > 14 && !r.model.root.visible) return; // nobody can see this one
+  r.model.setLod(!!r.model.solo || d < detail.riderNear * detail.ease, d > detail.riderParts, d < detail.riderShade * detail.ease, detail.wholeShade || !!r.model.solo); r.model.apply();
 }

@@ -1,10 +1,12 @@
 // Builds the static world from the game data.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
+import { settle } from '../core/settle';
 import { type GameData, groundHeight } from '../core/data';
 import { Route } from '../core/route';
-import { buildTerrain, groundMaterial, type GroundMix } from './terrain';
+import { buildTerrain, groundMaterial, type GroundMix, updateTerrain } from './terrain';
 import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadTop, roadMaterial } from './road';
-import { buildSky, buildLights, aimSun, light, TIME, TOUCH } from './sky';
+import { buildSky, buildLights, aimSun, light, TIME } from './sky';
 import { art } from './art';
 import { upgradeMaterials } from './materials';
 import { LodSet, updateLodSets } from './lodset';
@@ -29,10 +31,10 @@ export interface World {
 
 const inPoly = (p: [number, number][], x: number, z: number) => { let c = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) { const [xa, za] = p[a], [xb, zb] = p[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) c = !c; } return c; };
 
-export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: { high: boolean }): World {
+export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer): World {
   const scene = new THREE.Scene();
   buildSky(scene, renderer);
-  const { sun } = buildLights(scene, opts.high);
+  const { sun } = buildLights(scene);
 
   prepareTerrain(data);
   const route = new Route(data.route);
@@ -99,7 +101,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   scene.add(kickerMeshes(kickers, (x, z) => groundHeight(data, x, z)));
   const roadY = (x: number, z: number) => { const pr = route.project(new THREE.Vector3(x, 0, z)); return route.pointAt(pr.s).y; };
   const bbl = data.world.landmarks.find((l) => l.kind === 'big_buddha');
-  const veg = buildVegetation(lu, route, G, roadY, { density: opts.high ? (TOUCH ? 0.65 : 1) : 0.45, high: opts.high, keepClear: (x, z) => !!bbl && Math.hypot(x - bbl.x, z - bbl.z) < 48 });
+  const veg = buildVegetation(lu, route, G, roadY, { density: detail.density, high: detail.fine, keepClear: (x, z) => !!bbl && Math.hypot(x - bbl.x, z - bbl.z) < 48 });
   scene.add(veg.group);
   console.log('vegetation instances', veg.count);
 
@@ -130,7 +132,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
     scene.add(new LodSet(dogGeometry(...c), null, coatMaterial({ key: 'dog', grime: 0.4 }), at, 40, 130).group);
   });
   const bNear = scene.getObjectByName('buddha-near'), bFar = scene.getObjectByName('buddha-far');
-  upgradeMaterials(scene);
+  upgradeMaterials(scene); settle(scene);
 
   return {
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
@@ -140,7 +142,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
       for (const c of shortcuts) if (hint > c.a - 30 && hint < c.b + 30) { const q = c.route.project(v); if (q.dist < c.halfW) { const a = c.route.pointAt(q.s); y = Math.max(y, a.y + 0.08); } }
       const p = route.project(v, hint, 12), t = p.dist < route.width / 2 + 2.4 ? roadTop(p.s, p.lateral) : null; if (t !== null) y = Math.max(y, t); return y + k;
     }; })(),
-    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); updateFar(camera.position); if (bNear && bFar && bbl) { const close = Math.hypot(camera.position.x - bbl.x, camera.position.z - bbl.z) < (opts.high ? 330 : 120); bNear.visible = close; bFar.visible = !close; } },
+    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); updateFar(camera.position); updateTerrain(camera.position); if (bNear && bFar && bbl) { const close = Math.hypot(camera.position.x - bbl.x, camera.position.z - bbl.z) < 330 * Math.min(1.5, detail.props); bNear.visible = close; bFar.visible = !close; } },
   };
 }
 

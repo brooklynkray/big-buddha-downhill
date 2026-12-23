@@ -1,6 +1,7 @@
 // Plants the hillside: rainforest, coconut palms, bananas, bamboo, rubber rows, ferns and roadside grass, by land use.
 // Close plants are drawn in full, far ones simplified, and only what the camera can see is sent to the graphics card.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 import type { LanduseMap } from './landuse';
 import type { Route } from '../core/route';
 import { LU } from './landuse';
@@ -10,9 +11,10 @@ import * as F from './foliage';
 type Kind = 'giant' | 'mid' | 'palm' | 'banana' | 'rubber' | 'money' | 'bamboo' | 'nettle' | 'fern' | 'broad' | 'flower' | 'grass' | 'tallgrass' | 'weed';
 interface Species { full: F.Plant[]; far?: THREE.BufferGeometry[]; speck?: THREE.BufferGeometry[]; reach: number; shadow: boolean }
 interface Tile { x: number; z: number; r: number; from: number; to: number; yMid: number }
-const TILE = 48, SHADE = 98;
+const TILE = 48;
 
 class Field {
+  private readonly shadeR = detail.shadowR + 36;
   private raw: { m: Float32Array; c: [number, number, number]; x: number; y: number; z: number }[] = [];
   private mats = new Float32Array(0); private cols = new Float32Array(0); private tiles: Tile[] = [];
   private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh; private dots?: THREE.InstancedMesh; private shade?: THREE.InstancedMesh; private shadeN = 0;
@@ -26,7 +28,7 @@ class Field {
     for (const [k, l] of by) { const [i, j] = k.split(',').map(Number), from = o; let lo = 1e9, hi = -1e9; for (const q of l) { this.mats.set(q.m, o * 16); this.cols.set(q.c, o * 3); o++; lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); }
       this.tiles.push({ x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, r: TILE * 0.72 + (hi - lo) / 2 + 14, from, to: o, yMid: (lo + hi) / 2 + 6 }); }
     this.raw = [];
-    let most = 0; for (const t of this.tiles) { let c = 0; for (const u of this.tiles) if (Math.hypot(u.x - t.x, u.z - t.z) < this.sp.reach + TILE) c += u.to - u.from; most = Math.max(most, c); }
+    let most = 0; for (const t of this.tiles) { let c = 0; for (const u of this.tiles) if (Math.hypot(u.x - t.x, u.z - t.z) < Math.max(this.sp.reach * detail.plants, this.shadeR) + TILE) c += u.to - u.from; most = Math.max(most, c); }
     const p = this.sp.full[this.v], make = (g: THREE.BufferGeometry, m: THREE.Material, cap: number, sh: boolean) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, cap)); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; im.count = 0; group.add(im); return im; };
     this.near.push(make(p.leaf, leaf, most, false)); if (p.wood) this.near.push(make(p.wood, F.barkMaterial(p.bark!, p.tint), most, false));
     if (this.sp.far) { this.far = make(this.sp.far[this.v], leaf, n, false); this.far.receiveShadow = false; }
@@ -46,7 +48,7 @@ class Field {
       } else if (this.dots && d > reach + 150 * scale) { if (d < farLimit && fr.intersectsSphere(s)) { this.dots.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), e * 16); this.dots.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), e * 3); e += t.to - t.from; } }
       else if (this.far && d < farLimit && fr.intersectsSphere(s)) { this.far.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), b * 16); this.far.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), b * 3); b += t.to - t.from; }
     }
-    if (this.shade) { let k = 0; const cap = this.shade.instanceMatrix.count; for (const t of this.tiles) if (Math.hypot(t.x - cam.x, t.z - cam.z) < SHADE) { const to = Math.min(t.to, t.from + cap - k); if (to <= t.from) continue; this.shade.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), k * 16); k += to - t.from; } this.shadeN = k; this.shade.visible = k > 0; const at = this.shade.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, k * 16); at.needsUpdate = true; }
+    if (this.shade) { let k = 0; const cap = this.shade.instanceMatrix.count; for (const t of this.tiles) if (Math.hypot(t.x - cam.x, t.z - cam.z) < this.shadeR) { const to = Math.min(t.to, t.from + cap - k); if (to <= t.from) continue; this.shade.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), k * 16); k += to - t.from; } this.shadeN = k; this.shade.visible = k > 0; const at = this.shade.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, k * 16); at.needsUpdate = true; }
     const put = (m: THREE.InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; for (const at of [m.instanceMatrix, m.instanceColor!]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; } };
     for (const m of this.near) put(m, a); if (this.far) put(this.far, b); if (this.dots) put(this.dots, e);
   }
@@ -62,13 +64,13 @@ export function buildVegetation(lu: LanduseMap, route: Route, height: (x: number
     giant: two(F.giantTree, 105, ['tree', 22, 6.4]), mid: two(F.midTree, 95, ['tree', 11.5, 3.9]), palm: two(F.coconutPalm, 110, ['palm', 10, 4.6]), banana: two(F.bananaPlant, 70, ['banana', 4, 2.5]), rubber: two(F.rubberTree, 80, ['tree', 11.5, 2.9]), money: two(F.moneyTree, 75, ['tree', 6, 2.4]), bamboo: two(F.bamboo, 80, ['bamboo', 10, 2.6]),
     nettle: low([T.nettle, T.moneyTall, T.nettle], 1.9, 5, 95, 0.3), fern: low([T.fern], 1.35, 5, 60, 0.55), broad: low([T.anthurium, T.calathea], 1.3, 5, 60, 0.45), flower: low([T.flower], 1.2, 4, 60, 0.2), grass: low([T.grass], 0.75, 3, 55, 0.2), tallgrass: low([T.tallGrass], 1.15, 3, 65, 0.2), weed: low([T.weed, T.fern], 0.7, 3, 45, 0.5),
   };
-  const fields = Object.fromEntries((Object.keys(species) as Kind[]).map((k) => [k, [new Field(species[k], 0), new Field(species[k], 1)]])) as Record<Kind, [Field, Field]>;
+  const fields = Object.fromEntries((Object.keys(species) as Kind[]).map((k) => [k, detail.onePlant ? [new Field(species[k], 0)] : [new Field(species[k], 0), new Field(species[k], 1)]])) as Record<Kind, Field[]>;
   let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   const put = (k: Kind, x: number, z: number, s: number, tilt = 0.05) => {
     const y = height(x, z); if (Number.isNaN(y) || y < 1.2) return;
     q.setFromEuler(e.set((rnd() - 0.5) * tilt * 2, rnd() * Math.PI * 2, (rnd() - 0.5) * tilt * 2)); m4.compose(pos.set(x, y - 0.08, z), q, sc.set(s * (0.92 + rnd() * 0.16), s, s * (0.92 + rnd() * 0.16)));
-    const t = rnd(), l = 0.78 + rnd() * 0.4; fields[k][rnd() < 0.5 ? 0 : 1].add(m4, [l * (0.82 + t * 0.42), l, l * (0.95 - t * 0.3)]);
+    const t = rnd(), l = 0.78 + rnd() * 0.4; fields[k][rnd() < 0.5 || detail.onePlant ? 0 : 1].add(m4, [l * (0.82 + t * 0.42), l, l * (0.95 - t * 0.3)]);
   };
   // ---- the hillside, on a jittered grid
   const step = 5, x1 = lu.x0 + lu.w * lu.res, z1 = lu.z0 + lu.h * lu.res;
@@ -120,6 +122,6 @@ export function buildVegetation(lu: LanduseMap, route: Route, height: (x: number
     last.copy(cam.position); lastQ.copy(cam.quaternion);
     wide.copy(cam, false); wide.fov = Math.min(120, cam.fov + 22); wide.aspect = cam.aspect * 1.08; wide.near = 0.1; wide.far = 6000; wide.updateProjectionMatrix(); wide.position.copy(cam.position); wide.quaternion.copy(cam.quaternion); wide.updateMatrixWorld(true);
     fr.setFromProjectionMatrix(vp.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse));
-    for (const f of all) f.update(cam.position, fr, opts.high ? 1 : 0.6, opts.high ? 2600 : 1100);
+    for (const f of all) f.update(cam.position, fr, detail.plants * detail.ease, detail.plantsFar);
   } };
 }

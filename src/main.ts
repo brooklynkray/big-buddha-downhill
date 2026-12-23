@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
 import { loadArt, type TimeOfDay } from './world/art';
+import { choices, detail, firstChoice, HINT, LEVELS, start, type Level } from './core/detail';
 import { chooseLight, LIGHTS, TOUCH } from './world/sky';
 import { upgradeMaterials } from './world/materials';
 import { Post } from './core/post';
@@ -41,8 +42,11 @@ renderer.info.autoReset = false;
 
 // ---- settings (remembered)
 const settings = {
-  // everyone starts on High detail (Brooklyn's call); Low stays in the menu for slow devices
-  quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? 'high')) as 'high' | 'low',
+  quality: ((): Level => {
+    const asked = params.get('q') as Level | null; if (asked && asked in LEVELS) return asked;
+    const kept = localStorage.getItem('bbd-detail') as Level | null; if (kept && choices(TOUCH).includes(kept)) return kept;
+    return localStorage.getItem('bbd-quality') === 'low' ? 'low' : firstChoice(TOUCH);
+  })(),
   rivals: localStorage.getItem('bbd-rivals') !== '0',
   time: ((params.get('time') ?? localStorage.getItem('bbd-time')) || 'golden') as TimeOfDay,
   kit: Number(localStorage.getItem('bbd-kit') ?? 0),
@@ -53,17 +57,18 @@ const settings = {
 if (!(settings.time in LIGHTS)) settings.time = 'golden';
 const saveSettings = () => {
   localStorage.setItem('bbd-time', settings.time); localStorage.setItem('bbd-kit', String(settings.kit));
-  localStorage.setItem('bbd-quality', settings.quality); localStorage.setItem('bbd-rivals', settings.rivals ? '1' : '0');
+  if (!params.has('q')) localStorage.setItem('bbd-detail', settings.quality); localStorage.setItem('bbd-rivals', settings.rivals ? '1' : '0');
   localStorage.setItem('bbd-banter', settings.adult ? 'adult' : 'cheeky');
   localStorage.setItem('bbd-track', String(settings.track)); localStorage.setItem('bbd-muted', settings.music ? '0' : '1');
 };
 // sharpness follows the frame rate: a slow phone quietly draws fewer pixels instead of stuttering
+start(settings.quality);
 let sharp = 1;
-function applyQuality() { renderer.setPixelRatio((settings.quality === 'high' ? Math.min(devicePixelRatio, TOUCH ? 1.3 : 1.6) : Math.min(devicePixelRatio, 1) * 0.85) * sharp); }
+function applyQuality() { const most = Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over)); renderer.setPixelRatio(Math.max(Math.min(detail.ratioMin, most), most * sharp)); }
 
 // if a device runs out of graphics memory the picture would just go white: come back in Low detail and say so
 canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault(); const again = sessionStorage.getItem('bbd-lost') === '1'; sessionStorage.setItem('bbd-lost', '1'); if (!again) { localStorage.setItem('bbd-quality', 'low'); setTimeout(() => location.reload(), 400); return; }
+  e.preventDefault(); const again = sessionStorage.getItem('bbd-lost') === '1'; sessionStorage.setItem('bbd-lost', '1'); if (!again) { localStorage.setItem('bbd-detail', settings.quality === 'ultra' ? 'high' : settings.quality === 'sharp' ? 'smooth' : 'low'); if (settings.quality === 'ultra' || settings.quality === 'sharp') sessionStorage.removeItem('bbd-lost'); setTimeout(() => location.reload(), 400); return; }
   const l = document.getElementById('load')!; l.classList.remove('done'); document.getElementById('load-tip')!.textContent = 'This device ran out of graphics memory. Close some other tabs or apps, then reload.';
 });
 
@@ -81,20 +86,20 @@ const loadedQuality = settings.quality, loadedTime = settings.time;
 chooseLight(settings.time);
 const [data] = await Promise.all([loadGameData(), loadArt(settings.time, (f) => progress(f * 0.7)), loadSculpt()]);
 progress(0.78); await breathe();
-const world = buildWorld(data, renderer, { high: settings.quality === 'high' });
+const world = buildWorld(data, renderer);
 progress(0.92); await breathe();
-const post = new Post(renderer, settings.quality === 'high' ? (TOUCH ? 2 : 4) : 0);
+const post = new Post(renderer);
 const { scene, route } = world;
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
 applyQuality();
 
 // ---- riders
 const H = (x: number, z: number) => world.height(x, z);
-const HIGH = settings.quality === 'high';
+const HIGH = detail.fine;
 const player = makeRider('You', { ...KITS[settings.kit].c, name: getName() || 'RIDER' }, route, world.shortcuts, H, undefined, { near: HIGH, ponytail: true });
 const dress = () => { const k = KITS[settings.kit]; player.model.tint({ ...k.c, name: getName() || 'RIDER' }); player.model.root.traverse((o) => { if (o.name === 'hair') o.visible = k.hair; }); };
 /** How many are in the pack: as many as the device can draw. */
-const PACK = Math.min(RIVALS.length, Number(params.get('pack') ?? (HIGH ? (TOUCH ? 11 : 15) : 9)));
+const PACK = Math.min(RIVALS.length, Number(params.get('pack') ?? detail.pack));
 const rivals: Rider[] = RIVALS.slice(0, PACK).map((r) => makeRider(r.name, r.colours, route, world.shortcuts, H, r.style, { ponytail: r.hair }));
 for (const r of [player, ...rivals]) scene.add(r.model.root);
 let riders: Rider[] = [player];
@@ -111,7 +116,7 @@ for (const f of solids) obstacles.addPoly(f);
 const roadY = (s: number) => route.pointAt(s).y;
 const fx = new Fx(H, HIGH); scene.add(fx.group);
 const style = new Style();
-const crowd = new Crowd({ route, height: H, buildings: world.buildings, townFrom: 4300, density: settings.quality === 'low' ? 0.5 : 1, landmarks: world.landmarks, places: world.places });
+const crowd = new Crowd({ route, height: H, buildings: world.buildings, townFrom: 4300, density: detail.crowd, landmarks: world.landmarks, places: world.places });
 scene.add(crowd.group);
 const traffic = new Traffic(route, (s, lat) => roadTop(s, lat) ?? roadY(s));
 scene.add(traffic.group);
@@ -129,7 +134,7 @@ const hud = new Hud(route);
 style.onAdd = (l, p, m) => hud.pop(l, p, m); style.onBank = (p) => hud.toast(`Combo banked · ${p.toLocaleString('en-GB')}`);
 // version tag, so players can see they have the newest publish (V<n> goes up by one each deploy)
 { const v = document.createElement('div'); v.id = 'version'; v.textContent = 'V' + __RELEASE__ + (import.meta.env.DEV ? ' dev' : ''); document.body.appendChild(v); }
-const banter = new Banter(document.getElementById('hud')!, () => (audio && audio.ctx.state === 'running' ? { ctx: audio.ctx, out: audio.sfx.out } : null));
+const banter = new Banter(document.getElementById('hud')!, detail.tags, () => (audio && audio.ctx.state === 'running' ? { ctx: audio.ctx, out: audio.sfx.out } : null));
 const overlay = new Overlay();
 overlay.hide();
 
@@ -232,7 +237,7 @@ function titleMenu() {
     { label: 'Light', value: () => LIGHT_NAMES[settings.time], left: () => cycleTime(-1), right: () => cycleTime(1) },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
     { label: 'Banter', value: () => (settings.adult ? 'Adults only (swearing)' : 'Cheeky'), left: () => { settings.adult = !settings.adult; saveSettings(); }, right: () => { settings.adult = !settings.adult; saveSettings(); } },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => HINT[settings.quality], left: () => toggleQuality(-1), right: () => toggleQuality(1) },
     ...(leaderboardOn() ? [{ label: 'Leaderboard', ok: () => leaderboardScreen(boardMode(), () => titleMenu()) }] : []),
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
@@ -263,7 +268,7 @@ function cycleMusic(d: number) {
   saveSettings(); startAudio();
   if (audio) { audio.music.setVolume(settings.music ? 0.55 : 0); if (settings.music && audio.music.index !== settings.track) audio.music.play(settings.track); }
 }
-function toggleQuality() { settings.quality = settings.quality === 'high' ? 'low' : 'high'; saveSettings(); applyQuality(); if (phase === 'menu') rebuild(); }
+function toggleQuality(d = 1) { const l = choices(TOUCH), i = Math.max(0, l.indexOf(settings.quality)); settings.quality = l[(i + d + l.length) % l.length]; saveSettings(); if (phase === 'menu') rebuild(); else hud.toast('Graphics change when you are back at the title'); }
 function controlsScreen() {
   overlay.show('Controls', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-keys">
     <b>A D / ← →</b><i>left stick</i><span>Steer</span><b>W / ↑</b><i>RT or Ⓐ</i><span>Ride: pedals, then tucks when fast</span><b>S / ↓</b><i>LT</i><span>Brake</span>
@@ -277,7 +282,7 @@ function pauseMenu() {
     { label: 'Carry on', ok: () => { overlay.hide(); phase = 'race'; } },
     { label: 'Restart', ok: () => newRace() },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
-    { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)'), left: () => toggleQuality(), right: () => toggleQuality() },
+    { label: 'Graphics', value: () => HINT[settings.quality], left: () => toggleQuality(-1), right: () => toggleQuality(1) },
     { label: 'Quit to title', ok: () => titleMenu() },
   ]);
 }
@@ -390,8 +395,10 @@ if (fly.enabled) {
 const dbg = params.has('debug') ? Object.assign(document.createElement('div'), { className: 'dbg' }) : null;
 if (dbg) document.body.appendChild(dbg);
 const FIXED = 1 / 120;
+/** `?auto` rides by itself in real time, for the smoothness test. */
+const AUTO = params.has('auto') ? { skill: 1, aggression: 0, lineOffset: 0, cornerSpeed: 9 } : null, frames: [number, number, number][] = [];
 const NONE: Controls = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
-const frus = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.4);
+const look = new THREE.Vector3(), frus = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.4);
 let acc = 0, last = performance.now(), menuT = 0;
 
 let hitFx = 0, sharpT = 0, sharpN = 0;
@@ -437,6 +444,7 @@ function stepRace(dt: number, c: Controls) {
       if (r === player) {
         if (phase === 'countdown') return { ...c, pedal: 0, steer: 0, bump: false };
         if (r.finished !== undefined) return { ...NONE, brake: 0.6 };
+        if (AUTO) return { ...drive(r.bike, route, AUTO, traffic.avoid(r.bike, 0)), hit: Math.random() < 0.006 };
         // riding forward pedals while slow and tucks by itself once fast, so nobody has to hold two keys
         if (c.bump && !player.ai && r.bike.onGround) c = { ...c, hop: true, bump: false };
         if (c.pedal > 0.5 && c.brake === 0 && r.bike.speed > 8.5) return { ...c, tuck: true };
@@ -476,15 +484,31 @@ function menuCamera(dt: number) {
   else { const s0 = [0, 1180, 4720, 3250][shotN % 4], s = s0 + u * 46, p = route.pointAt(s), l = route.pointAt(s + 32), h = [0, 1.5, 3.2, 5.5][shotN % 4]; camera.position.set(p.x, groundHeight(data, p.x, p.z) + h, p.z); camera.lookAt(l.x, groundHeight(data, l.x, l.z) + h * 0.8 + 1, l.z); fov = 56; }
   camera.fov = fov; camera.updateProjectionMatrix();
 }
-/** Quietly trade sharpness for smoothness when a device cannot keep up, and give it back when it can. */
-function adapt(dt: number) {
-  if (freeze || phase === 'menu' || dt > 0.09) return; sharpT += dt; sharpN++; if (sharpT < 1.6) return; const ms = (sharpT / sharpN) * 1000; sharpT = sharpN = 0;
-  const want = ms > 23 ? Math.max(0.5, sharp - (ms > 34 ? 0.16 : 0.08)) : ms < 17.4 && sharp < 1 && Math.random() < 0.3 ? Math.min(1, sharp + 0.05) : sharp; if (want !== sharp) { sharp = want; applyQuality(); }
+/**
+ * Keeps things smooth. When frames come late it finds out which part of the device is behind: a busy processor gets less to
+ * draw (shorter distances), a busy graphics chip gets fewer pixels. If a cut does not help, it is given back, so nobody ends up with a blurry
+ * picture for nothing (a phone in low power mode, for one, never goes above 30 however little it draws).
+ */
+let busy = 0, tried: { what: 'sharp' | 'ease'; from: number; ms: number } | null = null, rest = 2, late = 0;
+function adapt(dt: number, work: number) {
+  if (freeze || phase === 'menu' || phase === 'paused' || dt >= 0.1) return; // one long pause is a hiccup, not a slow device
+  sharpT += dt; busy += work / 1000; sharpN++; if (sharpT < 1.5) return;
+  const ms = (sharpT / sharpN) * 1000, cpu = (busy / sharpN) * 1000; sharpT = sharpN = busy = 0; rest--; late = ms > 18.5 ? late + 1 : 0;
+  if (tried) { const t = tried; tried = null; if (ms > 18.5 && ms > t.ms * 0.95) { if (t.what === 'sharp') { sharp = t.from; applyQuality(); } else detail.ease = t.from; rest = 14; return; } }
+  if (late > 1 && rest <= 0) {
+    const worked = cpu > 11 || cpu > ms * 0.7, low = detail.ratioMin / Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over));
+    if (worked && detail.ease > 0.45) { tried = { what: 'ease', from: detail.ease, ms }; detail.ease = Math.max(0.45, detail.ease - 0.18); }
+    else if (sharp > low) { tried = { what: 'sharp', from: sharp, ms }; sharp = Math.max(low, sharp - (ms > 30 ? 0.16 : 0.09)); applyQuality(); }
+    else if (detail.ease > 0.45) { tried = { what: 'ease', from: detail.ease, ms }; detail.ease = Math.max(0.45, detail.ease - 0.18); }
+  } else if (ms < 17.4 && cpu < 9 && Math.random() < 0.15) { if (sharp < 1) { sharp = Math.min(1, sharp + 0.06); applyQuality(); } else if (detail.ease < 1) detail.ease = Math.min(1, detail.ease + 0.09); }
 }
 
+let seenW = 0, seenH = 0;
 function frame(now: number) {
+  const began = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  renderer.setSize(innerWidth, innerHeight, false);
+  // only when it really changes: setting the size, even to the same one, makes the browser throw the picture away and start again
+  if (innerWidth !== seenW || innerHeight !== seenH) { seenW = innerWidth; seenH = innerHeight; renderer.setSize(seenW, seenH, false); }
   camera.aspect = innerWidth / innerHeight;
   const c = readControls();
   const nav = readNav();
@@ -519,7 +543,7 @@ function frame(now: number) {
   if (riding && c.shout) shout();
   if (riding) stepRace(dt, c);
   if (riding && phase !== 'countdown') traffic.update(dt, player.bike.s, riders.map((r) => r.bike), player.bike);
-  crowd.update(freeze ? 0 : dt, phase === 'menu' || fly.enabled ? camera.position : player.bike.pos, riders.map((r) => r.bike));
+  crowd.update(freeze ? 0 : dt, phase === 'menu' || fly.enabled ? camera.position : player.bike.pos, riders.map((r) => r.bike), camera.getWorldDirection(look));
   const got = coconuts.update(freeze ? 0 : dt, phase === 'race' && player.finished === undefined ? player.bike : null);
   if (got) { audio?.sfx.coconut(coconuts.collected); hud.bumpCoconuts(); player.bike.boost = Math.min(1, player.bike.boost + 0.035 * got); fx.sparkle(new THREE.Vector3(player.bike.pos.x, player.bike.pos.y + 1, player.bike.pos.z), [0.5, 1.5, 0.25], 6); }
   if (phase === 'race' && player.finished !== undefined) {
@@ -536,7 +560,7 @@ function frame(now: number) {
     audio.sfx.update(dt, racing ? b.speed : 0, b.onGround, b.offRoad, c.pedal > 0, racing ? THREE.MathUtils.clamp((4500 - b.s) / 600, 0.15, 1) : 1, racing && phase !== 'paused' ? b.drift : 0, racing ? b.boosting : 0);
     if (b.lastLanding > 4) { audio.sfx.thump(b.lastLanding / 12); b.lastLanding = 0; }
   }
-  if (phase !== 'paused') for (const r of riders) updateModel(r, Math.max(dt, 1 / 240), HIGH ? camera.position : r === player ? undefined : player.bike.pos.clone().setY(1e4), world.top);
+  if (phase !== 'paused') for (const r of riders) updateModel(r, Math.max(dt, 1 / 240), camera.position, world.top);
 
   if (viewCam) { camera.position.copy(viewCam.from); camera.lookAt(viewCam.to); camera.fov = 60; camera.updateProjectionMatrix(); }
   else if (phase === 'menu' && bb) menuCamera(dt);
@@ -544,7 +568,7 @@ function frame(now: number) {
     const u = THREE.MathUtils.smootherstep(introT / INTRO, 0, 1); camera.position.copy(introCam.p.getPoint(u)); const g = groundHeight(data, camera.position.x, camera.position.z) + 1.2; if (camera.position.y < g) camera.position.y = g; camera.lookAt(introCam.l.getPoint(u)); camera.fov = 48 + u * 12; camera.updateProjectionMatrix();
   } else if (fly.enabled) fly.update(dt);
   else chase.update(dt, player.bike, (x, z) => groundHeight(data, x, z));
-  hitFx *= Math.exp(-dt * 4); if (phase !== 'menu') post.fade = 0; post.hit = hitFx + player.bike.boosting * 0.1 * Number(phase === 'race'); post.speed = phase === 'race' || phase === 'finished' ? THREE.MathUtils.clamp((player.bike.speed - 13) / 20, 0, 0.8) + player.bike.boosting * 0.22 : 0; adapt(dt);
+  hitFx *= Math.exp(-dt * 4); if (phase !== 'menu') post.fade = 0; post.hit = hitFx + player.bike.boosting * 0.1 * Number(phase === 'race'); post.speed = phase === 'race' || phase === 'finished' ? THREE.MathUtils.clamp((player.bike.speed - 13) / 20, 0, 0.8) + player.bike.boosting * 0.22 : 0;
   world.update(dt, camera, fly.enabled || phase === 'menu' ? camera.position : player.bike.pos);
 
   showTouchPad(phase === 'countdown' || phase === 'race' || (phase === 'finished' && !overlay.open));
@@ -562,17 +586,18 @@ function frame(now: number) {
   if (phase !== 'menu') { camera.updateMatrixWorld(); frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const x of riders) { ball.center.copy(x.model.root.position); x.model.root.visible = frus.intersectsSphere(ball) || ball.center.distanceTo(camera.position) < 9; } }
   if (phase === 'race' || phase === 'finished' || phase === 'countdown') banter.update(freeze ? 0 : dt, riders, player, camera, phase === 'race' && player.finished === undefined && settings.rivals);
   renderer.info.reset(); post.render(scene, camera, now / 1000);
+  const work = performance.now() - began; adapt(dt, work); if (AUTO && phase === 'race') frames.push([now, work, post.info.tris]);
   requestAnimationFrame(frame);
 }
 renderer.compile(scene, camera); progress(1); requestAnimationFrame((t) => { last = t; frame(t); setTimeout(() => load.classList.add('done'), 120); });
 
 // test hooks for headless checks
-Object.assign(window, { __scene: scene, __renderInfo: () => post.info });
+Object.assign(window, { __gl: renderer, __scene: scene, __renderInfo: () => post.info });
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
     player: player.bike, style, route, scene, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
-    phase: () => phase, get riders() { return riders; },
+    phase: () => phase, frames, sharp: () => sharp, detail, get riders() { return riders; },
     /** Test pose: freeze the race with a blow, a fall or a raised fist held at one moment, seen from the side. */
     scrap: (what: 'punch' | 'kick' | 'fall' | 'fist', side: 1 | -1, u: number) => {
       freeze = true; const b = player.bike, a = rivals[0], c = rivals[1]; for (const [r, o] of [[a, 1.5], [c, -1.7]] as const) { placeAt(r, b.s + 0.2, o); resetFight(r.fight); } resetFight(player.fight);

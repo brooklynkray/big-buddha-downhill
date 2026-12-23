@@ -1,5 +1,6 @@
 // Light, air and sky. Each time of day has a photographed sky (CC0), a sun that matches it, and haze that glows towards the sun.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 import { art, type TimeOfDay } from './art';
 
 export interface Light { name: string; sun: THREE.Vector3; sunColour: number; sunPower: number; sunU: number; fog: [number, number, number]; glow: [number, number, number]; haze: number; ambSky: [number, number, number]; ambGround: [number, number, number]; env: number; wet: number; exposure: number; lift: [number, number, number]; gain: [number, number, number]; sat: number }
@@ -65,10 +66,10 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   scene.add(dome);
 }
 
-export function buildLights(scene: THREE.Scene, high: boolean) {
+export function buildLights(scene: THREE.Scene) {
   const sun = new THREE.DirectionalLight(light.sunColour, light.sunPower);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(high ? (TOUCH ? 2048 : 2560) : 1536);
-  const sc = sun.shadow.camera as THREE.OrthographicCamera, R = 62;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(detail.shadow);
+  const sc = sun.shadow.camera as THREE.OrthographicCamera, R = detail.shadowR;
   sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 700;
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2;
   scene.add(sun, sun.target);
@@ -78,7 +79,7 @@ export function buildLights(scene: THREE.Scene, high: boolean) {
 const q = new THREE.Quaternion(), local = new THREE.Vector3();
 /** Keep the shadow box just ahead of the rider, moving in whole shadow pixels so the edges never crawl. */
 export function aimSun(sun: THREE.DirectionalLight, focus: THREE.Vector3) {
-  const px = 124 / sun.shadow.mapSize.x; q.setFromRotationMatrix(new THREE.Matrix4().lookAt(light.sun, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP));
+  const px = (detail.shadowR * 2) / sun.shadow.mapSize.x; q.setFromRotationMatrix(new THREE.Matrix4().lookAt(light.sun, new THREE.Vector3(), THREE.Object3D.DEFAULT_UP));
   local.copy(focus).applyQuaternion(q.clone().invert()); local.x = Math.round(local.x / px) * px; local.y = Math.round(local.y / px) * px; local.applyQuaternion(q);
   sun.target.position.copy(local); sun.position.copy(local).addScaledVector(light.sun, 350); sun.target.updateMatrixWorld();
 }

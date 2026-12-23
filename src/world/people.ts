@@ -2,6 +2,7 @@
 // elephant camps and the Big Buddha, monks, and staff and customers at the real roadside places.
 // Each person loops through a few waypoints (some inside a shop, where they are hidden) and steps aside for bikes.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 import type { Route } from '../core/route';
 import type { BuildingInfo } from './buildings';
 import { personGeometry, OUTFITS, PERSON_MAT, PERSON_TIME, type Outfit } from '../models/person';
@@ -126,7 +127,7 @@ export class Crowd {
       const mi = this.meshes.length;
       for (const lod of [0, 1] as const) {
         const n = lod ? idx.length : Math.min(idx.length, 14), geo = personGeometry(outfit, lod), walk = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); geo.setAttribute('aWalk', walk);
-        const mesh = new THREE.InstancedMesh(geo, PERSON_MAT, n); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; this.meshes.push(mesh); this.walk.push(walk); this.used.push(0); this.group.add(mesh);
+        const mesh = new THREE.InstancedMesh(geo, PERSON_MAT, n); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; let all = 0; const me = this.meshes.length; mesh.onBeforeShadow = () => { all = mesh.count; mesh.count = this.shade[me] ?? 0; }; mesh.onAfterShadow = () => { mesh.count = all; }; this.meshes.push(mesh); this.walk.push(walk); this.used.push(0); this.group.add(mesh);
       }
       idx.forEach((pi, slot) => {
         const pl = plan[pi], s0 = pl.path[0];
@@ -135,14 +136,16 @@ export class Crowd {
     }
   }
 
+  private shade: number[] = [];
   get count() { return this.people.length; }
 
   /** Animate people near `focus`; anyone a bike is about to hit steps out of the way. */
-  update(dt: number, focus: THREE.Vector3, bikes: { pos: THREE.Vector3; speed: number }[]) {
+  private late: [Person, number][] = [];
+  update(dt: number, focus: THREE.Vector3, bikes: { pos: THREE.Vector3; speed: number }[], look?: THREE.Vector3) {
     PERSON_TIME.value += dt;
-    this.used.fill(0);
+    this.used.fill(0); this.late.length = 0; const far = detail.people * detail.ease, R = detail.shadowR;
     for (const p of this.people) {
-      if (Math.abs(p.x - focus.x) > 260 || Math.abs(p.z - focus.z) > 260) continue;
+      if (Math.abs(p.x - focus.x) > far || Math.abs(p.z - focus.z) > far) continue;
       let walking = 0;
       for (const b of bikes) {
         const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz);
@@ -165,13 +168,16 @@ export class Crowd {
           walking = p.speed / 1.3; // >1.5 means running: faster legs, bigger swing
         }
       }
-      if (!p.hidden) this.place(p, walking, focus);
+      if (p.hidden) continue; const fx = p.x - focus.x, fz = p.z - focus.z;
+      if (look && fx * look.x + fz * look.z < -14) continue; // well behind the camera
+      if (Math.abs(fx) < R && Math.abs(fz) < R) this.place(p, walking, focus); else this.late.push([p, walking]);
     }
+    this.used.forEach((n, i) => { this.shade[i] = n; }); for (const [p, w] of this.late) this.place(p, w, focus); // the first ones in each list are the ones with shadows
     this.meshes.forEach((m, i) => { m.count = this.used[i]; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; this.walk[i].needsUpdate = true; } });
   }
 
   private place(p: Person, walking: number, focus: THREE.Vector3) {
-    const d = Math.hypot(p.x - focus.x, p.z - focus.z); let k = p.mesh + (d < 26 ? 0 : 1); if (k === p.mesh && this.used[k] >= this.meshes[k].instanceMatrix.count) k++;
+    const d = Math.hypot(p.x - focus.x, p.z - focus.z); let k = p.mesh + (d < 26 * detail.props * detail.ease ? 0 : 1); if (k === p.mesh && this.used[k] >= this.meshes[k].instanceMatrix.count) k++;
     const i = this.used[k]++, tall = 0.94 + (p.phase / 6.28) * 0.12; this.p.set(p.x, this.height(p.x, p.z), p.z); this.one.set(tall, tall, tall);
     this.m.compose(this.p, this.q.setFromAxisAngle(this.up, p.yaw), this.one); this.meshes[k].setMatrixAt(i, this.m); this.walk[k].setXY(i, p.phase, walking);
   }

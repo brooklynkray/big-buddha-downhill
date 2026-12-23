@@ -1,5 +1,6 @@
 // The scanned materials and skies (CC0, see ATTRIBUTION.md), loaded once before the world is built.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
 export type TimeOfDay = 'golden' | 'day' | 'sunset';
@@ -20,7 +21,7 @@ function toArray(img: ImageBitmap | HTMLImageElement, srgb: boolean): THREE.Data
   const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0);
   const t = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, w, img.height).data.buffer), w, w, layers);
   t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.max(4, detail.aniso / 2);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
   return t;
@@ -30,7 +31,7 @@ export async function loadArt(time: TimeOfDay, onProgress: (f: number) => void =
   const tl = new THREE.TextureLoader(); let done = 0; const total = NAMES.length * 2 + 6;
   const tick = <T>(p: Promise<T>) => p.then((v) => { onProgress(++done / total); return v; });
   const tile = (n: string, srgb: boolean) => tick(tl.loadAsync(`./art/${n}.webp`)).then((t) => {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = detail.aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
   });
   const sheet = (n: string, srgb: boolean) => tick(tl.loadAsync(`./art/${n}.webp`)).then((t) => toArray(t.image as HTMLImageElement, srgb));
   const [maps, nors, ground, groundN, leaves, leavesN, sky, env] = await Promise.all([
@@ -38,7 +39,7 @@ export async function loadArt(time: TimeOfDay, onProgress: (f: number) => void =
     sheet('ground', true), sheet('ground-n', false), tile('foliage', true), tile('foliage-n', false),
     tile(`sky-${time}`, false), tick(new HDRLoader().loadAsync(`./art/env-${time}.hdr`)),
   ]);
-  for (const t of [leaves, leavesN]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; }
+  for (const t of [leaves, leavesN]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.max(4, detail.aniso / 2); }
   sky.wrapT = THREE.ClampToEdgeWrapping; sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter;
   env.mapping = THREE.EquirectangularReflectionMapping;
   const rec = (l: THREE.Texture[]) => Object.fromEntries(NAMES.map((n, i) => [n, l[i]])) as Record<Surface, THREE.Texture>;

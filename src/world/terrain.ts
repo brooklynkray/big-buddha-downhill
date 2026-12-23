@@ -1,5 +1,9 @@
 // The ground: real heights, dressed in scanned leaf litter, grass, red laterite and concrete that blend by land use.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
+const tiles: { fine: THREE.Mesh; far: THREE.Mesh; x: number; z: number; r: number }[] = [];
+/** Hills a long way off are drawn with a sixteenth of the triangles. */
+export function updateTerrain(cam: THREE.Vector3) { for (const t of tiles) { const far = Math.max(Math.abs(t.x - cam.x), Math.abs(t.z - cam.z)) - t.r > detail.hills * detail.ease; t.fine.visible = !far; t.far.visible = far; } }
 import type { HeightGrid } from '../core/data';
 import { art } from './art';
 
@@ -41,8 +45,19 @@ export function groundMaterial(far = false): THREE.MeshStandardMaterial {
   return m;
 }
 
+/** Every fourth point of a tile, with its rim hanging down a few metres so no gap shows against a finer neighbour. */
+function coarse(g: THREE.BufferGeometry, cols: number, rows: number, cell: number): THREE.BufferGeometry | null {
+  const K = 4; if (cols < 9 || rows < 9) return null; const xs: number[] = [], zs: number[] = []; for (let i = 0; i < cols - 1; i += K) xs.push(i); xs.push(cols - 1); for (let i = 0; i < rows - 1; i += K) zs.push(i); zs.push(rows - 1);
+  const pick: number[] = [], drop: number[] = [], idx: number[] = [], W = xs.length, H = zs.length; for (const z of zs) for (const x of xs) { pick.push(z * cols + x); drop.push(0); }
+  for (let z = 0; z < H - 1; z++) for (let x = 0; x < W - 1; x++) { const a = z * W + x, b = a + 1, d = a + W, e = d + 1; idx.push(a, d, b, b, d, e); }
+  const rim: number[] = []; for (let x = 0; x < W; x++) rim.push(x); for (let z = 1; z < H; z++) rim.push(z * W + W - 1); for (let x = W - 2; x >= 0; x--) rim.push((H - 1) * W + x); for (let z = H - 2; z > 0; z--) rim.push(z * W);
+  const base = pick.length; for (const r of rim) { pick.push(pick[r]); drop.push(cell * 1.5); } rim.forEach((r, i) => { const n = (i + 1) % rim.length, a = r, b = rim[n], c = base + i, d = base + n; idx.push(a, b, c, b, d, c); });
+  const out = new THREE.BufferGeometry(); for (const [k, at] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) { const n = at.itemSize, v = new Float32Array(pick.length * n); pick.forEach((p, i) => { for (let q = 0; q < n; q++) v[i * n + q] = at.array[p * n + q] - (k === 'position' && q === 1 ? drop[i] : 0); }); out.setAttribute(k, new THREE.BufferAttribute(v, n)); }
+  out.setIndex(idx); out.computeBoundingSphere(); return out;
+}
+
 export function buildTerrain(grid: HeightGrid, o: TerrainOptions): THREE.Group {
-  const { x0, z0, nx, nz, cell } = grid.layer, C = o.chunk ?? 48, group = new THREE.Group();
+  const { x0, z0, nx, nz, cell } = grid.layer, C = o.chunk ?? detail.tile, group = new THREE.Group();
   const H = (i: number, j: number) => grid.h[Math.max(0, Math.min(j, nz - 1)) * nx + Math.max(0, Math.min(i, nx - 1))];
   const mix: GroundMix = { w: [0, 0, 0, 0], tint: new THREE.Color() };
   for (let cj = 0; cj < nz - 1; cj += C) for (let ci = 0; ci < nx - 1; ci += C) {
@@ -61,6 +76,7 @@ export function buildTerrain(grid: HeightGrid, o: TerrainOptions): THREE.Group {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, o.material); mesh.name = 'terrain'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; group.add(mesh);
+    const far = coarse(g, cols, rows, cell); if (far) { const fm = new THREE.Mesh(far, o.material); fm.name = 'terrain'; fm.receiveShadow = false; fm.matrixAutoUpdate = false; fm.visible = false; group.add(fm); tiles.push({ fine: mesh, far: fm, x: x0 + (ci + cols / 2) * cell, z: z0 + (cj + rows / 2) * cell, r: Math.max(cols, rows) * cell / 2 }); }
   }
   return group;
 }

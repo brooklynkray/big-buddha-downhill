@@ -1,7 +1,7 @@
 // The racer on a downhill bike: sculpted body with a proper skeleton. Hands stay on the bars and feet on the pedals while
 // the body crouches, leans, pedals and lands, so every movement comes from the riding itself.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { model, paintMaterial, sculpt, tag, type Paint } from './sculpt';
 
 export interface RiderColours { jersey: number; pants: number; helmet: number; frame: number; accent: number; skin?: number; hair?: number; name?: string; number?: number }
@@ -11,7 +11,7 @@ export const restPose = (): Pose => ({ yaw: 0, lean: 0, pitch: 0, spin: 0, pedal
 type V = THREE.Vector3; const v = (a: ArrayLike<number>) => new THREE.Vector3(a[0], a[1], a[2]);
 const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
 
-let shared: { rest: ReturnType<typeof prep>; wheel: THREE.BufferGeometry; wheelLo: THREE.BufferGeometry; crank: THREE.BufferGeometry; drive: THREE.BufferGeometry; coil: THREE.BufferGeometry } | null = null;
+let shared: { rest: ReturnType<typeof prep>; wheel: THREE.BufferGeometry; wheelLo: THREE.BufferGeometry; crank: THREE.BufferGeometry; frames: THREE.BufferGeometry[] } | null = null;
 function prep() {
   const b = Object.fromEntries(sculpt.bones.map((x) => [x.name, { a: v(x.a), b: v(x.b) }])), hip = b.pelvis.a, neck = b.chest.b, bike = sculpt.bike;
   const seg = (a: V, c: V, side: V) => { const y = c.clone().sub(a).normalize(), z = side.clone().cross(y).normalize(), x = y.clone().cross(z); return new THREE.Matrix4().makeBasis(x, y, z).setPosition(a); };
@@ -59,10 +59,19 @@ const KIT = `float ja = dot(vBind - vec3(0., .99, -.34), vec3(0., .7228, .6910))
   if (mi == 1) { float sd = smoothstep(.003, 0., abs(vBind.z * .5 + vBind.y - .56) - .014); pcol = mix(pcol, uPal[6].rgb, sd * step(.0, abs(vBind.x) - .15)); }
   if (mi == 3) { float hy = vBind.y - 1.6; float s1 = abs(hy - .06 - abs(vBind.x) * .35 + (vBind.z - .2) * .45); pcol = mix(pcol, uPal[6].rgb, smoothstep(.003, 0., s1 - .016) * step(.015, hy)); pcol = mix(pcol, vec3(.03), smoothstep(.002, 0., abs(s1 - .026) - .004) * step(.015, hy)); if (hy < -.062) pcol = mix(pcol, uPal[0].rgb, .9); }`;
 
-export interface RiderModel { root: THREE.Group; body: THREE.Group; pose: Pose; wheels: THREE.Object3D[]; colours: RiderColours; setLod(near: boolean, far?: boolean): void; apply(): void; tint(c: RiderColours): void; dispose(): void }
+export interface RiderModel { root: THREE.Group; body: THREE.Group; pose: Pose; wheels: THREE.Object3D[]; colours: RiderColours; solo: boolean; /** full body, without small parts, with a shadow, and whether every part casts it */ setLod(near: boolean, far?: boolean, shade?: boolean, whole?: boolean): void; apply(): void; tint(c: RiderColours): void; dispose(): void }
+
+/** Chain and spring never move against the frame, so they are drawn with it. */
+function joined(l: THREE.BufferGeometry[]) {
+  return mergeVertices(mergeGeometries(l.map((g) => {
+    const from = g.index ? g.toNonIndexed() : g, c = new THREE.BufferGeometry();
+    for (const [k, size] of [['position', 3], ['normal', 3], ['aMat', 2]] as const) { const a = from.attributes[k], f = new Float32Array(a.count * size); for (let i = 0; i < a.count; i++) for (let j = 0; j < size; j++) f[i * size + j] = a.getComponent(i, j); c.setAttribute(k, new THREE.BufferAttribute(f, size)); }
+    return c;
+  }))!);
+}
 
 export function buildRider(c: RiderColours, o: { near?: boolean; ponytail?: boolean } = {}): RiderModel {
-  if (!shared) { const rest = prep(); shared = { rest, wheel: wheelGeo(true), wheelLo: wheelGeo(false), crank: crankGeo(), drive: driveGeo(rest.bb, rest.rear), coil: coilGeo() }; }
+  if (!shared) { const rest = prep(); shared = { rest, wheel: wheelGeo(true), wheelLo: wheelGeo(false), crank: crankGeo(), frames: ['frame.0', 'frame.1'].map((n) => joined([model(n), driveGeo(rest.bb, rest.rear), coilGeo()])) }; }
   const S = shared, B = S.rest, bike = sculpt.bike, root = new THREE.Group(), body = new THREE.Group(), sprung = new THREE.Group(), steer = new THREE.Group(), man = new THREE.Group(), small: THREE.Object3D[] = []; root.add(body, man); body.add(sprung); man.matrixAutoUpdate = false;
   const comp = { value: 0 }, back = { value: backPrint(c.name ?? '', c.number ?? 1) as THREE.Texture }, ink = { value: new THREE.Color(0xffffff) };
   const skinPal = (k: RiderColours): Paint[] => [[k.jersey, 0.78], [k.pants, 0.82], [0x101012, 0.7], [k.helmet, 0.22], [0xff7a1a, 0.06, 0.85], [k.skin ?? 0xb98058, 0.55], [k.accent, 0.35], [0x17181b, 0.75], [0xe9e7e2, 0.7], [k.hair ?? 0x1b120c, 0.45]];
@@ -75,8 +84,8 @@ export function buildRider(c: RiderColours, o: { near?: boolean; ponytail?: bool
   const bones = sculpt.bones.map((d) => { const b = new THREE.Bone(); b.name = d.name; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }), skel = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), bi = Object.fromEntries(bones.map((b) => [b.name, b.matrixWorld])) as Record<string, THREE.Matrix4>;
   const skinned = (n: string) => { const m = new THREE.SkinnedMesh(model(n), suit); m.bindMode = 'detached'; m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; man.add(m); return m; };
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D) => { const x = new THREE.Mesh(g, m); x.castShadow = true; x.receiveShadow = true; to.add(x); return x; };
-  const near = o.near ?? false, bodies = near ? [skinned('rider.0')] : [skinned('rider.0'), skinned('rider.1')]; if (o.ponytail) skinned('ponytail.0').name = 'hair';
-  const frames = [mesh(model('frame.0'), metal, sprung), mesh(model('frame.1'), metal, sprung)], forks = [mesh(model('fork.0'), forkM, steer), mesh(model('fork.1'), forkM, steer)]; sprung.add(steer); small.push(mesh(S.drive, metal, sprung), mesh(S.coil, metal, sprung));
+  const near = o.near ?? false, bodies = near ? [skinned('rider.0')] : [skinned('rider.0'), skinned('rider.1')]; const hair = o.ponytail ? skinned('ponytail.0') : null; if (hair) hair.name = 'hair';
+  const frames = [mesh(S.frames[0], metal, sprung), mesh(S.frames[1], metal, sprung)], forks = [mesh(model('fork.0'), forkM, steer), mesh(model('fork.1'), forkM, steer)]; sprung.add(steer);
   const fw = new THREE.Group(), rw = new THREE.Group(); fw.position.copy(B.front); rw.position.copy(B.rear); steer.add(fw); sprung.add(rw); const wf = [mesh(S.wheel, wheelM, fw), mesh(S.wheelLo, wheelM, fw)], wr = [mesh(S.wheel, wheelM, rw), mesh(S.wheelLo, wheelM, rw)];
   const crank = new THREE.Group(); crank.position.copy(B.bb); sprung.add(crank); small.push(mesh(S.crank, metal, crank)); const pedals = [1, -1].map((s) => mesh(pedalGeo(s), metal, sprung)); small.push(...pedals);
 
@@ -120,9 +129,10 @@ export function buildRider(c: RiderColours, o: { near?: boolean; ponytail?: bool
     if (P.whip) { for (const g of [...frames, ...forks]) void g; }
   };
   const paint = (m: THREE.Material, p: Paint[]) => (m.userData.pal as THREE.Vector4[]).forEach((a, i) => { const e = p[Math.min(i, p.length - 1)], k = new THREE.Color(e[0]); a.set(k.r, k.g, k.b, e[1]); });
-  const self: RiderModel = { root, body, pose, wheels: [fw, rw], colours: c, apply, setLod(n, far = false) { if (far !== small[0].userData.off) { for (const m of small) { m.visible = !far; m.userData.off = far; } root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !far || o.parent === man; }); }  bodies.forEach((b, i) => { b.visible = bodies.length === 1 || (i === 0) === n; }); frames[0].visible = n; frames[1].visible = !n; forks[0].visible = n; forks[1].visible = !n; wf[0].visible = wr[0].visible = n; wf[1].visible = wr[1].visible = !n; },
+  const self: RiderModel = { root, body, pose, wheels: [fw, rw], colours: c, apply, solo: near, setLod(n, far = false, shade = true, whole = true) { const key = `${far}${shade}${whole}`; if (key !== small[0].userData.key) { for (const m of small) { m.visible = !far; m.userData.key = key; } root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = shade && (whole || (!small.includes(o) && o !== hair)); }); } bodies.forEach((b, i) => { b.visible = bodies.length === 1 || (i === 0) === n; }); frames[0].visible = n; frames[1].visible = !n; forks[0].visible = n; forks[1].visible = !n; wf[0].visible = wr[0].visible = n; wf[1].visible = wr[1].visible = !n; },
     tint(k) { self.colours = k; paint(suit, skinPal(k)); paint(metal, bikePal(k)); paint(forkM, bikePal(k)); back.value.dispose(); back.value = backPrint(k.name ?? '', k.number ?? 1); const l = new THREE.Color(k.jersey), y = l.r * 0.3 + l.g * 0.6 + l.b * 0.1; ink.value.set(y > 0.42 ? 0x111111 : 0xffffff); },
     dispose() { for (const m of [suit, metal, forkM, wheelM]) m.dispose(); back.value.dispose(); skel.dispose(); } };
+  const move = root.updateMatrixWorld.bind(root); root.updateMatrixWorld = (f) => { if (root.visible) move(f); };
   self.tint(c); self.setLod(near); apply(); return self;
 }
 

@@ -1,5 +1,6 @@
 // Procedural canvas textures: everything is generated here, so no third-party licences.
 import * as THREE from 'three';
+import { detail } from '../core/detail';
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -14,7 +15,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 function toTex(c: HTMLCanvasElement, repeat = true, srgb = true): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
-  t.anisotropy = 8;
+  t.anisotropy = detail.aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
