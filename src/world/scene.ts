@@ -17,7 +17,7 @@ import { buildVegetation } from './vegetation';
 import { buildBuildings, type BuildingInfo } from './buildings';
 import { buildPois, poiBuildingSigns } from './pois';
 import { buildProps, type PropsResult } from './props';
-import { prepareTerrain, buildLandmarks, landmarkSkip, billboard, type Placed } from './landmarks';
+import { prepareTerrain, buildLandmarks, landmarkSkip, billboard, type Placed, slab } from './landmarks';
 import { findShortcuts, carveShortcuts, placeKickers, kickerMeshes, kickerHeight, type Shortcut, type Kicker } from '../game/track';
 
 export interface World {
@@ -26,6 +26,8 @@ export interface World {
   top(x: number, z: number, hint: number): number;
   update(dt: number, camera: THREE.PerspectiveCamera, focus: THREE.Vector3): void;
 }
+
+const inPoly = (p: [number, number][], x: number, z: number) => { let c = false; for (let a = 0, b = p.length - 1; a < p.length; b = a++) { const [xa, za] = p[a], [xb, zb] = p[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) c = !c; } return c; };
 
 export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: { high: boolean }): World {
   const scene = new THREE.Scene();
@@ -134,7 +136,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
     top: (() => { const v = new THREE.Vector3(); return (x: number, z: number, hint: number) => {
-      const g = groundHeight(data, x, z), k = kickerHeight(kickers, x, z); let y = g + 0.02; v.set(x, 0, z);
+      const g = groundHeight(data, x, z), k = kickerHeight(kickers, x, z); let y = g + 0.02; if (hint < 200 && slab.poly.length && inPoly(slab.poly, x, z)) y = Math.max(y, slab.y); v.set(x, 0, z);
       for (const c of shortcuts) if (hint > c.a - 30 && hint < c.b + 30) { const q = c.route.project(v); if (q.dist < c.halfW) { const a = c.route.pointAt(q.s); y = Math.max(y, a.y + 0.08); } }
       const p = route.project(v, hint, 12), t = p.dist < route.width / 2 + 2.4 ? roadTop(p.s, p.lateral) : null; if (t !== null) y = Math.max(y, t); return y + k;
     }; })(),

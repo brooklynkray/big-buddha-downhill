@@ -116,3 +116,5 @@ body.touch .h-br { right: 50%; margin-right: -80px; bottom: calc(2px + env(safe-
 .h-tag { text-align: center; font: italic 700 14px/1 var(--f); text-shadow: 0 1px 3px #000; } .h-tag i { display: block; width: 46px; height: 5px; margin: 3px auto 0; background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.55); } .h-tag u { display: block; height: 100%; }
 .tb-hit { width: 17vmin; height: 17vmin; right: calc(24.5vmin + env(safe-area-inset-right)); bottom: calc(42vmin + env(safe-area-inset-bottom)); background: rgba(220,40,60,.5) !important; }
 .tb-shout { width: 14vmin; height: 14vmin; right: calc(5vmin + env(safe-area-inset-right)); bottom: calc(50.5vmin + env(safe-area-inset-bottom)); background: rgba(255,255,255,.22) !important; } #touchpad .tb-shout { font-size: min(16px, 3vmin); }
+.h-pop { left: 57%; top: 15.5%; transform: none; text-align: left; font-size: 27px; }
+@media (max-height: 500px) { .h-pop { font-size: 18px; } .h-say b { font-size: 14px; padding: 4px 9px 5px; } .h-tag { font-size: 11px; } }

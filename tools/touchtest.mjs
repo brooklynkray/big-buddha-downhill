@@ -30,6 +30,9 @@ for (const [name, w, h] of [['ipad', 1180, 820], ['iphone', 844, 390]]) {
   await touchAt('touchMove', c.x + R * 0.5, c.y - R * 0.8); await page.waitForTimeout(600);
   const half = await pose();
   await page.screenshot({ path: `shots/touch_${name}_ride.png` });
+  // the other thumb: SHOUT, then HIT, while the stick is still held
+  const tap = async (sel) => { const p = await box(sel); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y - R * 0.8, id: 1 }, { ...p, id: 2 }] }); await page.waitForTimeout(120); const f = await page.evaluate(() => { const q = window.__game.riders[0].fight; return { swing: q.swing?.kind ?? null, shout: q.shout > 0 }; }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: c.x, y: c.y - R * 0.8, id: 1 }] }); return f; };
+  const sh = await tap('.tb-shout'), hit = await tap('.tb-hit'); await page.screenshot({ path: `shots/touch_${name}_fight.png` }); console.log(name, 'shout', sh.shout, 'hit', hit.swing);
   // pull back: brake
   await touchAt('touchMove', c.x, c.y + R * 0.95); await page.waitForTimeout(1500);
   const braked = await pose();

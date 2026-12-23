@@ -16,6 +16,7 @@ import { Music } from './audio/music';
 import { Sfx } from './audio/sfx';
 import { Banter } from './game/banter';
 import { roadTop } from './world/road';
+import { solids } from './world/landmarks';
 import { stepFights, type FightEvents } from './game/fight';
 import { Obstacles, RIVALS, resetFight, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
 import { Overlay, resultsTable } from './game/menu';
@@ -104,6 +105,7 @@ for (const p of world.props.poles) obstacles.addCircle(p.x, p.z, 0.3);
 for (const r of world.props.rails) obstacles.addSeg(r.a.x, r.a.z, r.b.x, r.b.z);
 for (const b of world.buildings) obstacles.addPoly(b.poly);
 for (const f of world.placeFootprints) obstacles.addPoly(f);
+for (const f of solids) obstacles.addPoly(f);
 
 // ---- roadside life, traffic and coconuts
 const roadY = (s: number) => route.pointAt(s).y;
@@ -303,7 +305,7 @@ function resultsScreen() {
     if (canPostRun() && !run.posted) items.push({ label: getName() ? 'Post my time' : 'Put me on the leaderboard', ok: () => (getName() ? post() : nameScreen(() => { show(); if (getName()) post(); })) });
     if (leaderboardOn()) items.push({ label: 'Leaderboard', ok: () => leaderboardScreen(run.mode, () => show()) });
     items.push({ label: 'Title', ok: () => titleMenu() });
-    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, items, `<div class="ov-stats"><span><b>${style.score.toLocaleString('en-GB')}</b>style${styleBest ? ' · best yet!' : ` · best ${bestStyle.toLocaleString('en-GB')}`}</span><span><b>🥥 ${coconuts.collected}</b>of ${coconuts.total}${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : ''}</span></div>` + resultsTable(rows(), isBest ? raceTime : best) + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
+    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, items, `<div class="ov-stats"><span><b>${style.score.toLocaleString('en-GB')}</b>style${styleBest ? ' · best yet!' : ` · best ${bestStyle.toLocaleString('en-GB')}`}</span><span><b>🥥 ${coconuts.collected}</b>of ${coconuts.total}${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : ''}</span>${settings.rivals ? `<span><b>👊 ${knocked}</b>knocked off</span>` : ''}</div>` + resultsTable(rows(), isBest ? raceTime : best) + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
   };
   const canPostRun = () => leaderboardOn() && run.splits.length === 11 && !params.has('s') && !params.has('shot') && !fly.enabled;
   const post = () => {
