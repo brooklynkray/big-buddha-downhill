@@ -6,7 +6,7 @@ export const fmtTime = (t: number) => {
   return `${m}:${s.toFixed(2).padStart(5, '0')}`;
 };
 const ord = (n: number) => (n === 1 ? 'ST' : n === 2 ? 'ND' : n === 3 ? 'RD' : 'TH');
-export interface HudState { speed: number; time: number; s: number; dots: { x: number; z: number; me: boolean }[]; place?: number; of?: number; rows?: { name: string; gap: number; me: boolean; col: string }[]; nuts: number; boost: number; boosting: number; score: number; mult: number; heat: number }
+export interface HudState { speed: number; time: number; s: number; dots: { x: number; z: number; me: boolean }[]; place?: number; of?: number; rows?: { n: number; name: string; gap: number; me: boolean; col: string }[]; nuts: number; boost: number; boosting: number; score: number; mult: number; heat: number }
 
 export class Hud {
   private el: HTMLElement; private $: Record<string, HTMLElement> = {}; private map: HTMLCanvasElement; private dial: HTMLCanvasElement; private line: [number, number][] = []; private xf!: (x: number, z: number) => [number, number]; private shown: Record<string, string> = {}; private rowsT = 0; private dialBoost = 0;
@@ -28,7 +28,7 @@ export class Hud {
   update(o: HudState) {
     this.text('speed', String(Math.round(o.speed * 3.6))); this.text('time', fmtTime(o.time)); this.text('n', String(o.nuts)); this.text('score', o.score.toLocaleString('en-GB')); this.text('left', `${Math.max(0, (this.route.length - o.s) / 1000).toFixed(1)} km to Chalong`);
     this.$.place.style.display = o.place ? '' : 'none'; if (o.place) { this.text('p', String(o.place)); this.text('o', ord(o.place)); this.text('of', `/ ${o.of}`); }
-    if (--this.rowsT <= 0) { this.rowsT = 12; const h = (o.rows ?? []).map((r, i) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><span>${i + 1} ${r.name}</span><em>${r.me ? '' : `${r.gap > 0 ? '+' : '-'}${Math.abs(r.gap).toFixed(0)} m`}</em></li>`).join(''); if (h !== this.shown.rows) { this.shown.rows = h; this.$.rows.innerHTML = h; } this.drawMap(o); }
+    if (--this.rowsT <= 0) { this.rowsT = 12; const all = o.rows ?? [], at = Math.max(0, Math.min(all.length - 7, all.findIndex((r) => r.me) - 3)); const h = all.slice(at, at + 7).map((r) => `<li class="${r.me ? 'me' : ''}"><i style="background:${r.col}"></i><span>${r.n} ${r.name}</span><em>${r.me ? '' : `${r.gap > 0 ? '+' : '-'}${Math.abs(r.gap).toFixed(0)} m`}</em></li>`).join(''); if (h !== this.shown.rows) { this.shown.rows = h; this.$.rows.innerHTML = h; } this.drawMap(o); }
     const on = o.mult > 1 && o.heat > 0; this.$.combo.style.opacity = on ? '1' : '0'; if (on) { this.text('mult', `x${o.mult}`); this.$.heat.style.width = `${o.heat * 100}%`; }
     this.drawDial(o);
   }

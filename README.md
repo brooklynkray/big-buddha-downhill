@@ -1,6 +1,6 @@
 <h1 align="center">Big Buddha Downhill</h1>
 
-<p align="center"><b>5.8 km. 360 m of drop. Five rivals, and traffic coming up the other side.</b></p>
+<p align="center"><b>5.8 km. 360 m of drop. Fifteen rivals, no manners, and traffic coming up the other side.</b></p>
 
 <p align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="docs/title.jpg" alt="The title screen, with the Big Buddha above the jungle" width="100%"></a></p>
 
@@ -14,12 +14,15 @@ An arcade downhill mountain bike race down the real road from the **Big Buddha i
 | Through the jungle | Chalong at sunset |
 |---|---|
 | ![Riders on the jungle road by the elephant camp](docs/jungle.jpg) | ![Riders passing the shops of Chalong at sunset](docs/town.jpg) |
+| **Fifteen rivals** | **Punch, kick and shout** |
+| ![The pack heading into the jungle](docs/pack.jpg) | ![Riders swinging at each other on the road](docs/fight.jpg) |
 | **Boost** | **Pick your rider** |
 | ![Boosting down the hill past a trail of coconuts](docs/boost.jpg) | ![The rider picker, with a pink rider on a teal bike](docs/rider.jpg) |
 
 - **Ride it your way:** slide the bends, boost, jump, and pull tabletops, supermans and backflips for style points.
+- **Fight for your place:** punch and kick rivals off their bikes, shout at them, and watch out, because they do it back.
 - **Three times of day:** golden hour, midday sun and sunset.
-- **Six riders** to choose from, five rivals to beat, and an online leaderboard.
+- **Six riders** to choose from, up to fifteen rivals to beat, and an online leaderboard.
 - **A living road:** traffic, elephants, monks, joggers, soi dogs and 275 coconuts.
 
 > **What is real?** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops are stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
@@ -29,13 +32,15 @@ An arcade downhill mountain bike race down the real road from the **Big Buddha i
 1. Open **https://brooklynkray.github.io/big-buddha-downhill/** in Safari (iPhone or iPad) or Chrome (Android).
 2. Optional but best: make it an app icon. On iPhone/iPad this only works in **Safari itself**: if the link opened inside WhatsApp, Instagram or another browser, choose **Open in Safari** first. Then tap **Share** (square with an up arrow; on newer iOS it may be under **⋯**), swipe up and tap **Add to Home Screen**. On Android, use Chrome's **⋮** menu, then **Add to Home screen** or **Install app**.
 3. **Turn the device sideways.**
-4. Tap **Ride**. On the menu you can also tap Mode, Rider, Light, Music and Graphics to change them.
+4. Tap **Ride**. On the menu you can also tap Mode, Rider, Light, Music, Banter and Graphics to change them.
 5. Buttons on screen:
    - **Stick** (left thumb): push up to ride (you pedal, then tuck down by yourself once you're fast), push sideways to steer (a little or a lot), pull back to brake
    - **GO** (big green, right thumb): ride forward, if you'd rather steer with the stick and go with the other thumb
    - **BRAKE**: brake hard. You can slide your thumb across from GO.
    - **BOOST**: burn the orange ring around your speed for a burst
-   - **JUMP / TRICK**: hop on the ground, do a trick in the air, or barge a rider right beside you
+   - **JUMP / TRICK**: hop on the ground, do a trick in the air
+   - **HIT**: punch or kick the rider beside you, whichever reaches
+   - **SHOUT**: give somebody some banter
    - **❚❚** (top): pause
 
 Tips:
@@ -54,10 +59,13 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 |---|---|---|
 | Steer | A / D or ← → | Left stick |
 | Ride forward (pedals, then tucks by itself when fast) | W or ↑ | Stick up, RT or Ⓐ |
-| Brake | S or ↓ | Stick down, LT or Ⓑ |
+| Brake | S or ↓ | Stick down or LT |
 | Slide (lets go into boost) | Brake + steer at speed | The same |
 | Boost | Shift or E | Bumpers or Ⓨ |
-| Jump, or barge a rider right beside you | Space | Ⓧ |
+| Punch the rider beside you | Q | Ⓑ |
+| Kick: slower, but it sends them flying | F | Ⓑ |
+| Shout at somebody | T | D-pad up |
+| Jump | Space | Ⓧ |
 | Trick in the air: superman, tabletop (with a direction), backflip (with brake) | Space | Ⓧ |
 | Tuck only, to coast | C | |
 | Pause | Esc | Start |
@@ -65,6 +73,8 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 | Next music track / music on-off | N / M | |
 
 Tips:
+- Everybody has a **balance bar** over their head. Empty it and they come off. A good hit also tops up your boost.
+- **Banter** in the menu is cheeky by default. The adults only setting adds swearing, so leave it off if children are playing.
 - Look for the wooden **SHORTCUT** sign at the big hairpin about 850 m down, and hit the wooden kickers for air. Land straight for a speed boost.
 - Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
 - If it stutters, choose **Graphics: Low detail** in the menu.

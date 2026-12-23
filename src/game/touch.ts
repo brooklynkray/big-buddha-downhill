@@ -1,7 +1,7 @@
 // On-screen buttons for phones and tablets. Each finger is tracked separately and can slide between buttons.
-export interface TouchState { left: boolean; right: boolean; pedal: boolean; brake: boolean; boost: boolean; bump: boolean; pause: boolean; stick: boolean; stickX: number; stickY: number }
+export interface TouchState { left: boolean; right: boolean; pedal: boolean; brake: boolean; boost: boolean; bump: boolean; hit: boolean; shout: boolean; pause: boolean; stick: boolean; stickX: number; stickY: number }
 
-export const touch: TouchState = { left: false, right: false, pedal: false, brake: false, boost: false, bump: false, pause: false, stick: false, stickX: 0, stickY: 0 };
+export const touch: TouchState = { left: false, right: false, pedal: false, brake: false, boost: false, bump: false, hit: false, shout: false, pause: false, stick: false, stickX: 0, stickY: 0 };
 let enabled = false;
 let releaseAll = () => {};
 
@@ -10,7 +10,8 @@ export const isTouchDevice = () =>
 
 export function touchEnabled() { return enabled; }
 
-type ButtonId = 'pedal' | 'brake' | 'boost' | 'bump' | 'pause' | 'stick';
+type ButtonId = 'pedal' | 'brake' | 'boost' | 'bump' | 'hit' | 'shout' | 'pause' | 'stick';
+const ONCE = (b: ButtonId): b is 'bump' | 'hit' | 'shout' | 'pause' => b === 'bump' || b === 'hit' || b === 'shout' || b === 'pause';
 const BUTTONS: { id: ButtonId; label: string; cls: string }[] = [
   // left thumb: an analog stick. Sideways steers, forward rides (pedals, then tucks when fast), back brakes
   { id: 'stick', label: '<b class="knob"></b>', cls: 'tb-stick' },
@@ -18,6 +19,8 @@ const BUTTONS: { id: ButtonId; label: string; cls: string }[] = [
   { id: 'brake', label: 'BRAKE', cls: 'tb-brake' },
   { id: 'boost', label: 'BOOST', cls: 'tb-round tb-boost' },
   { id: 'bump', label: 'JUMP<br>TRICK', cls: 'tb-round tb-bump' },
+  { id: 'hit', label: 'HIT', cls: 'tb-round tb-hit' },
+  { id: 'shout', label: 'SHOUT', cls: 'tb-round tb-shout' },
   { id: 'pause', label: '<i></i><i></i>', cls: 'tb-pause' },
 ];
 
@@ -47,7 +50,7 @@ export function setupTouch() {
     const held = new Set(fingers.values());
     for (const b of BUTTONS) {
       // barge and pause fire once per press, handled on press below
-      if (b.id === 'bump' || b.id === 'pause' || b.id === 'stick') continue;
+      if (ONCE(b.id) || b.id === 'stick') continue;
       touch[b.id] = held.has(b.id);
     }
     const dz = (v: number) => Math.abs(v) < 0.18 ? 0 : Math.sign(v) * (Math.abs(v) - 0.18) / 0.82;
@@ -68,7 +71,7 @@ export function setupTouch() {
     if (!b) return false;
     if (b === 'stick') { if (stickFinger === null) { stickFinger = id; moveStick(x, y); refresh(); } return true; }
     fingers.set(id, b);
-    if (b === 'bump' || b === 'pause') touch[b] = true;
+    if (ONCE(b)) touch[b] = true;
     refresh();
     return true;
   };
@@ -78,7 +81,7 @@ export function setupTouch() {
     const b = hit(x, y);
     if (b !== fingers.get(id) && b !== 'stick') {
       fingers.set(id, b);
-      if (b === 'bump') touch.bump = true;
+      if (b === 'bump' || b === 'hit') touch[b] = true;
       refresh();
     }
   };

@@ -14,7 +14,11 @@ import { Hud, fmtTime } from './game/hud';
 import { drive } from './game/ai';
 import { Music } from './audio/music';
 import { Sfx } from './audio/sfx';
-import { Obstacles, RIVALS, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
+import { Banter } from './game/banter';
+import { roadTop } from './world/road';
+import { solids } from './world/landmarks';
+import { stepFights, type FightEvents } from './game/fight';
+import { Obstacles, RIVALS, resetFight, makeRider, aiControls, riderContacts, updateModel, type Rider } from './game/race';
 import { Overlay, resultsTable } from './game/menu';
 import { BUDDHA_PLATFORM } from './world/landmarks';
 import { setupTouch, showTouchPad } from './game/touch';
@@ -44,11 +48,13 @@ const settings = {
   kit: Number(localStorage.getItem('bbd-kit') ?? 0),
   track: Number(localStorage.getItem('bbd-track') ?? 0),
   music: localStorage.getItem('bbd-muted') !== '1',
+  adult: localStorage.getItem('bbd-banter') === 'adult', // swearing: only if somebody turns it on
 };
 if (!(settings.time in LIGHTS)) settings.time = 'golden';
 const saveSettings = () => {
   localStorage.setItem('bbd-time', settings.time); localStorage.setItem('bbd-kit', String(settings.kit));
   localStorage.setItem('bbd-quality', settings.quality); localStorage.setItem('bbd-rivals', settings.rivals ? '1' : '0');
+  localStorage.setItem('bbd-banter', settings.adult ? 'adult' : 'cheeky');
   localStorage.setItem('bbd-track', String(settings.track)); localStorage.setItem('bbd-muted', settings.music ? '0' : '1');
 };
 // sharpness follows the frame rate: a slow phone quietly draws fewer pixels instead of stuttering
@@ -87,7 +93,9 @@ const H = (x: number, z: number) => world.height(x, z);
 const HIGH = settings.quality === 'high';
 const player = makeRider('You', { ...KITS[settings.kit].c, name: getName() || 'RIDER' }, route, world.shortcuts, H, undefined, { near: HIGH, ponytail: true });
 const dress = () => { const k = KITS[settings.kit]; player.model.tint({ ...k.c, name: getName() || 'RIDER' }); player.model.root.traverse((o) => { if (o.name === 'hair') o.visible = k.hair; }); };
-const rivals: Rider[] = RIVALS.map((r) => makeRider(r.name, r.colours, route, world.shortcuts, H, r.style, { ponytail: r.hair }));
+/** How many are in the pack: as many as the device can draw. */
+const PACK = Math.min(RIVALS.length, Number(params.get('pack') ?? (HIGH ? (TOUCH ? 11 : 15) : 9)));
+const rivals: Rider[] = RIVALS.slice(0, PACK).map((r) => makeRider(r.name, r.colours, route, world.shortcuts, H, r.style, { ponytail: r.hair }));
 for (const r of [player, ...rivals]) scene.add(r.model.root);
 let riders: Rider[] = [player];
 
@@ -97,6 +105,7 @@ for (const p of world.props.poles) obstacles.addCircle(p.x, p.z, 0.3);
 for (const r of world.props.rails) obstacles.addSeg(r.a.x, r.a.z, r.b.x, r.b.z);
 for (const b of world.buildings) obstacles.addPoly(b.poly);
 for (const f of world.placeFootprints) obstacles.addPoly(f);
+for (const f of solids) obstacles.addPoly(f);
 
 // ---- roadside life, traffic and coconuts
 const roadY = (s: number) => route.pointAt(s).y;
@@ -104,7 +113,7 @@ const fx = new Fx(H, HIGH); scene.add(fx.group);
 const style = new Style();
 const crowd = new Crowd({ route, height: H, buildings: world.buildings, townFrom: 4300, density: settings.quality === 'low' ? 0.5 : 1, landmarks: world.landmarks, places: world.places });
 scene.add(crowd.group);
-const traffic = new Traffic(route, roadY);
+const traffic = new Traffic(route, (s, lat) => roadTop(s, lat) ?? roadY(s));
 scene.add(traffic.group);
 traffic.onHorn = (v) => { const d = v.obj.position.distanceTo(player.bike.pos); audio?.sfx.horn(v.kind === 'scooter' ? 1.5 : v.kind === 'tuk' ? 1.2 : 1, Math.max(0.15, 1 - d / 40)); };
 traffic.onNear = (_v, gap) => { if (phase !== 'race' || player.finished !== undefined) return; style.add(gap < 0.5 ? 'TOO CLOSE!' : 'CLOSE ONE', gap < 0.5 ? 300 : 150); player.bike.boost = Math.min(1, player.bike.boost + 0.12); audio?.sfx.close(); };
@@ -120,6 +129,7 @@ const hud = new Hud(route);
 style.onAdd = (l, p, m) => hud.pop(l, p, m); style.onBank = (p) => hud.toast(`Combo banked · ${p.toLocaleString('en-GB')}`);
 // version tag, so players can see they have the newest publish (V<n> goes up by one each deploy)
 { const v = document.createElement('div'); v.id = 'version'; v.textContent = 'V' + __RELEASE__ + (import.meta.env.DEV ? ' dev' : ''); document.body.appendChild(v); }
+const banter = new Banter(document.getElementById('hud')!, () => (audio && audio.ctx.state === 'running' ? { ctx: audio.ctx, out: audio.sfx.out } : null));
 const overlay = new Overlay();
 overlay.hide();
 
@@ -166,7 +176,7 @@ function placeAt(r: Rider, s: number, lateral = 0) {
   p.y = groundHeight(data, p.x, p.z);
   r.bike.place(p, Math.atan2(t.x, t.z));
   r.ground.reset(); r.ground.onRoad(p.x, p.z); r.bike.s = s;
-  r.cut = null; r.finished = undefined; r.anim.vy = 0; r.anim.comp = r.anim.cv = 0;
+  r.cut = null; r.finished = undefined; r.anim.vy = 0; r.anim.comp = r.anim.cv = 0; r.anim.down = 1; resetFight(r.fight);
 }
 
 type Phase = 'menu' | 'intro' | 'countdown' | 'race' | 'paused' | 'finished';
@@ -194,13 +204,15 @@ for (const ev of ['keydown', 'pointerdown', 'touchstart']) addEventListener(ev, 
 const told = new Set<string>();
 const PLACES: { s: number; en: string; th: string }[] = [{ s: 30, en: 'The Big Buddha', th: 'พระใหญ่เมืองภูเก็ต' }, ...world.landmarks.filter((l) => l.kind === 'elephant').slice(0, 2).map((l) => ({ s: l.s - 40, en: l.name, th: 'ปางช้าง' })), { s: 4330, en: 'Chalong', th: 'ฉลอง' }, { s: route.length - 320, en: 'Last bend', th: 'ใกล้ถึงแล้ว' }];
 
+let knocked = 0;
 function newRace() {
   riders = settings.rivals ? [player, ...rivals] : [player];
   for (const r of rivals) r.model.root.visible = settings.rivals;
-  // grid: two abreast, the player at the back on the left
-  const grid = [[startS, -1.6], [startS, 1.6], [startS + 5, -1.6], [startS + 5, 1.6], [startS + 10, -1.6], [startS + 10, 1.6]];
-  placeAt(player, grid[0][0], params.has('s') ? 0 : grid[0][1]);
-  rivals.forEach((r, i) => placeAt(r, grid[i + 1][0], grid[i + 1][1]));
+  // grid: four abreast, you at the back on the left, the quickest at the front
+  const lanes = [-2.7, -0.9, 0.9, 2.7], order = [...rivals].sort((a, b) => a.ai!.skill - b.ai!.skill);
+  placeAt(player, startS, params.has('s') ? 0 : lanes[0]);
+  order.forEach((r, i) => { const k = i + 1; placeAt(r, startS + Math.floor(k / 4) * 3.6 + (k % 2) * 0.9, lanes[k % 4]); });
+  banter.clear(); banter.adult = settings.adult; player.voice = KITS[settings.kit].hair ? 'f' : 'm'; knocked = 0;
   chase.snap();
   traffic.reset(); coconuts.reset(); splits = []; style.reset(); told.clear(); player.bike.arcade = true;
   overlay.hide(); hud.setVisible(true);
@@ -215,10 +227,11 @@ function titleMenu() {
   const best = Number(localStorage.getItem('bbd-best') ?? 0), bestTT = Number(localStorage.getItem('bbd-best-tt') ?? 0);
   overlay.show('Big Buddha<em>Downhill</em><small>พระใหญ่ สู่ ฉลอง</small>', `Phuket · Big Buddha to Chalong · 5.8 km · 360 m drop${best ? ` · best race ${fmtTime(best)}` : ''}${bestTT ? ` · best solo ${fmtTime(bestTT)}` : ''}`, [
     { label: 'Ride', ok: () => newRace() },
-    { label: 'Mode', value: () => (settings.rivals ? 'Race 5 rivals' : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
+    { label: 'Mode', value: () => (settings.rivals ? `Race ${PACK} rivals` : 'Time trial'), left: () => { settings.rivals = !settings.rivals; saveSettings(); }, right: () => { settings.rivals = !settings.rivals; saveSettings(); } },
     { label: 'Rider', value: () => KITS[settings.kit].name, left: () => cycleKit(-1), right: () => cycleKit(1) },
     { label: 'Light', value: () => LIGHT_NAMES[settings.time], left: () => cycleTime(-1), right: () => cycleTime(1) },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
+    { label: 'Banter', value: () => (settings.adult ? 'Adults only (swearing)' : 'Cheeky'), left: () => { settings.adult = !settings.adult; saveSettings(); }, right: () => { settings.adult = !settings.adult; saveSettings(); } },
     { label: 'Graphics', value: () => (settings.quality === 'high' ? 'High detail' : 'Low detail (smoother)'), left: () => toggleQuality(), right: () => toggleQuality() },
     ...(leaderboardOn() ? [{ label: 'Leaderboard', ok: () => leaderboardScreen(boardMode(), () => titleMenu()) }] : []),
     { label: 'Controls', ok: () => controlsScreen() },
@@ -230,7 +243,7 @@ function creditsScreen() {
     Road, buildings and landmarks: © OpenStreetMap contributors, available under the Open Database Licence (openstreetmap.org/copyright).<br>
     Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
     provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>
-    Skies, ground, bark and leaf photographs: <a href="https://polyhaven.com" target="_blank" rel="noopener" style="color:#ffb21f">Poly Haven</a>, public domain (CC0). Fonts: Barlow and Kanit, SIL Open Font Licence.<br>
+    Skies, ground, bark and leaf photographs: <a href="https://polyhaven.com" target="_blank" rel="noopener" style="color:#ffb21f">Poly Haven</a>, public domain (CC0). Shouting: synthetic voices made with Chatterbox (MIT) and a Piper voice trained on the VCTK Corpus, University of Edinburgh (CC BY 4.0). Fonts: Barlow and Kanit, SIL Open Font Licence.<br>
     The bikes, riders, people, animals, vehicles, Big Buddha, signs, music and sounds are original, sculpted and made in code for this game.<br>
     Shop signs are original lookalikes, not real logos. Not affiliated with any business shown.<br><br>
     Enjoying it? <a href="https://buymeacoffee.com/brooklynkrm" target="_blank" rel="noopener" style="color:#ffd400">Buy me a coffee ☕</a></div>`);
@@ -253,10 +266,10 @@ function cycleMusic(d: number) {
 function toggleQuality() { settings.quality = settings.quality === 'high' ? 'low' : 'high'; saveSettings(); applyQuality(); if (phase === 'menu') rebuild(); }
 function controlsScreen() {
   overlay.show('Controls', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-keys">
-    <b>A D / ← →</b><i>left stick</i><span>Steer</span><b>W / ↑</b><i>RT or Ⓐ</i><span>Ride: pedals, then tucks when fast</span><b>S / ↓</b><i>LT or Ⓑ</i><span>Brake</span>
-    <b>Brake + steer</b><i></i><span>Slide the back wheel. Let go to get boost</span><b>Shift / E</b><i>bumpers or Ⓨ</i><span>Boost</span><b>Space</b><i>Ⓧ</i><span>Jump, or barge a rider beside you</span>
+    <b>A D / ← →</b><i>left stick</i><span>Steer</span><b>W / ↑</b><i>RT or Ⓐ</i><span>Ride: pedals, then tucks when fast</span><b>S / ↓</b><i>LT</i><span>Brake</span>
+    <b>Brake + steer</b><i></i><span>Slide the back wheel. Let go to get boost</span><b>Shift / E</b><i>bumpers or Ⓨ</i><span>Boost</span><b>Space</b><i>Ⓧ</i><span>Jump</span><b>Q</b><i>Ⓑ</i><span>Punch the rider beside you</span><b>F</b><i>Ⓑ</i><span>Kick: slower, but it sends them flying</span><b>T</b><i>D-pad up</i><span>Shout at somebody</span>
     <b>Space in the air</b><i>Ⓧ</i><span>Superman. Add a direction for a tabletop, brake for a backflip</span><b>R / Esc</b><i>Back / Start</i><span>Restart / pause</span><b>N / M</b><i></i><span>Next track / music on and off</span>
-    <h4>Good to know</h4><span style="grid-column:1/-1">Coconuts, slides, tricks and close shaves fill the boost ring. Chain them for a bigger multiplier. Look for the wooden SHORTCUT signs and the ramps. Thailand drives on the left, so mind the traffic coming up.</span></div>`);
+    <h4>Good to know</h4><span style="grid-column:1/-1">Everybody has a balance bar: empty it and they come off. Coconuts, slides, tricks, close shaves and a good punch fill the boost ring. Chain them for a bigger multiplier. Look for the wooden SHORTCUT signs and the ramps. Thailand drives on the left, so mind the traffic coming up.</span></div>`);
 }
 function pauseMenu() {
   phase = 'paused';
@@ -292,7 +305,7 @@ function resultsScreen() {
     if (canPostRun() && !run.posted) items.push({ label: getName() ? 'Post my time' : 'Put me on the leaderboard', ok: () => (getName() ? post() : nameScreen(() => { show(); if (getName()) post(); })) });
     if (leaderboardOn()) items.push({ label: 'Leaderboard', ok: () => leaderboardScreen(run.mode, () => show()) });
     items.push({ label: 'Title', ok: () => titleMenu() });
-    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, items, `<div class="ov-stats"><span><b>${style.score.toLocaleString('en-GB')}</b>style${styleBest ? ' · best yet!' : ` · best ${bestStyle.toLocaleString('en-GB')}`}</span><span><b>🥥 ${coconuts.collected}</b>of ${coconuts.total}${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : ''}</span></div>` + resultsTable(rows(), isBest ? raceTime : best) + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
+    overlay.show(title, `${fmtTime(raceTime)}${isBest ? ' · new personal best!' : ''} · Chalong`, items, `<div class="ov-stats"><span><b>${style.score.toLocaleString('en-GB')}</b>style${styleBest ? ' · best yet!' : ` · best ${bestStyle.toLocaleString('en-GB')}`}</span><span><b>🥥 ${coconuts.collected}</b>of ${coconuts.total}${coconuts.collected > bestNuts && bestNuts > 0 ? ' · most ever!' : ''}</span>${settings.rivals ? `<span><b>👊 ${knocked}</b>knocked off</span>` : ''}</div>` + resultsTable(rows(), isBest ? raceTime : best) + (line ? `<div class="ov-best" id="lb-line">${line}</div>` : ''));
   };
   const canPostRun = () => leaderboardOn() && run.splits.length === 11 && !params.has('s') && !params.has('shot') && !fly.enabled;
   const post = () => {
@@ -328,7 +341,7 @@ function nameScreen(after: () => void, draft = getName(), err = '') {
 
 /** Top ten for a mode, fetched live. */
 function leaderboardScreen(mode: BoardMode, back: () => void) {
-  const label = mode === 'race' ? 'Race against 5 rivals' : 'Time trial (no rivals)';
+  const label = mode === 'race' ? 'Race against the pack' : 'Time trial (no rivals)';
   overlay.show('LEADERBOARD', 'Fastest riders worldwide · each rider once, by their best time', [
     { label: 'Mode', value: () => label, left: () => leaderboardScreen(mode === 'race' ? 'solo' : 'race', back), right: () => leaderboardScreen(mode === 'race' ? 'solo' : 'race', back) },
     { label: 'Your name', value: () => getName() || 'not set', ok: () => nameScreen(() => leaderboardScreen(mode, back)) },
@@ -349,7 +362,7 @@ function leaderboardScreen(mode: BoardMode, back: () => void) {
 const ordinal = (n: number) => `${n}${n === 1 ? 'ST' : n === 2 ? 'ND' : n === 3 ? 'RD' : 'TH'}`;
 
 // ---- shot / view / fly modes skip the menu
-const freeze = params.has('shot');
+let freeze = params.has('shot');
 const view = params.get('view');
 let viewCam: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
 if (view) {
@@ -377,8 +390,8 @@ if (fly.enabled) {
 const dbg = params.has('debug') ? Object.assign(document.createElement('div'), { className: 'dbg' }) : null;
 if (dbg) document.body.appendChild(dbg);
 const FIXED = 1 / 120;
-const near = (r: Rider) => riders.some((o) => o !== r && o.bike.pos.distanceTo(r.bike.pos) < 2.3);
 const NONE: Controls = { steer: 0, pedal: 0, brake: 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
+const frus = new THREE.Frustum(), pv = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.4);
 let acc = 0, last = performance.now(), menuT = 0;
 
 let hitFx = 0, sharpT = 0, sharpN = 0;
@@ -394,6 +407,29 @@ function bikeEvents() {
     } b.events.length = 0; }
 }
 
+/** What a scrap looks and sounds like. */
+const loud = (r: Rider) => THREE.MathUtils.clamp(1.15 - r.bike.pos.distanceTo(player.bike.pos) / 26, 0, 1);
+const hitAt = (r: Rider) => new THREE.Vector3(r.bike.pos.x, r.bike.pos.y + 1.25, r.bike.pos.z);
+const brawl: FightEvents = {
+  swing: (a) => { if (loud(a) > 0.3) audio?.sfx.swish(loud(a)); },
+  miss: () => {},
+  hit: (a, b, kind) => {
+    const v = Math.max(loud(a), loud(b)); if (v <= 0) return; audio?.sfx.smack(kind === 'kick', v); fx.sparkle(hitAt(b), [2.4, 2.2, 1.6], 7);
+    if (a === player) { chase.shake = Math.max(chase.shake, 0.1); style.add(kind === 'kick' ? 'KICK' : 'PUNCH', kind === 'kick' ? 120 : 80); player.bike.boost = Math.min(1, player.bike.boost + 0.06); if (Math.random() < 0.45) banter.later(0.2, () => banter.say(b, 'ow', false, loud(b))); }
+    if (b === player) { chase.shake = Math.max(chase.shake, 0.22); hitFx = Math.max(hitFx, 0.45); if (Math.random() < 0.3) banter.say(a, 'back', false, loud(a)); }
+  },
+  off: (a, b, kind) => {
+    const v = Math.max(loud(a), loud(b)); if (v > 0) { audio?.sfx.smack(true, v); audio?.sfx.clatter(v); fx.sparkle(hitAt(b), [3, 2.2, 0.8], 14); fx.burst(b.bike.pos, 12, true, 1.5); fx.chips(b.bike.pos, b.bike.vel, 8, [0.15, 0.08, 0.04]); }
+    if (a === player) { knocked++; chase.shake = 0.24; style.add(kind === 'kick' ? 'KICKED OFF!' : 'KNOCKED OFF!', 400); player.bike.boost = Math.min(1, player.bike.boost + 0.22); if (Math.random() < 0.7) banter.later(0.45, () => banter.say(player, 'ko', true)); }
+    if (b === player) { chase.shake = 0.4; hitFx = 1; style.drop(); hud.toast(`${a.name} knocked you off!`); banter.later(0.5, () => banter.say(a, 'back', false, 0.9)); }
+  },
+};
+/** The banter button. Somebody close enough to hear it will usually have an answer, and remember it. */
+function shout() {
+  if (player.fight.shout > 0 || player.fight.fall > 0) return; banter.say(player, 'go', true);
+  const heard = rivals.filter((r) => settings.rivals && r.finished === undefined && r.fight.fall <= 0 && r.bike.pos.distanceTo(player.bike.pos) < 16).sort((a, b) => a.bike.pos.distanceToSquared(player.bike.pos) - b.bike.pos.distanceToSquared(player.bike.pos))[0]; if (!heard) return;
+  if (heard.fight.seen <= 0) { heard.fight.seen = 12; style.add('BANTER', 50); } heard.fight.grudge = player; heard.fight.grudgeT = 15; if (Math.random() < 0.8) banter.later(1.5 + Math.random() * 0.4, () => { if (heard.fight.fall <= 0 && phase === 'race') banter.say(heard, 'back', false, Math.max(0.4, loud(heard))); });
+}
 function stepRace(dt: number, c: Controls) {
   acc += dt;
   while (acc >= FIXED) {
@@ -402,7 +438,7 @@ function stepRace(dt: number, c: Controls) {
         if (phase === 'countdown') return { ...c, pedal: 0, steer: 0, bump: false };
         if (r.finished !== undefined) return { ...NONE, brake: 0.6 };
         // riding forward pedals while slow and tucks by itself once fast, so nobody has to hold two keys
-        if (c.bump && !player.ai && r.bike.onGround && !near(r)) c = { ...c, hop: true, bump: false };
+        if (c.bump && !player.ai && r.bike.onGround) c = { ...c, hop: true, bump: false };
         if (c.pedal > 0.5 && c.brake === 0 && r.bike.speed > 8.5) return { ...c, tuck: true };
         return c;
       }
@@ -410,6 +446,7 @@ function stepRace(dt: number, c: Controls) {
       if (r.finished !== undefined) return { ...NONE, brake: 0.5 };
       return aiControls(r, route, world.shortcuts, r.bike.s - player.bike.s, (b, line) => traffic.avoid(b, line));
     });
+    if (phase === 'race') stepFights(riders, controls, FIXED, player, brawl);
     riders.forEach((r, i) => {
       r.tuck = controls[i].tuck;
       r.bike.step(FIXED, controls[i], r.ground);
@@ -417,6 +454,7 @@ function stepRace(dt: number, c: Controls) {
       if (hit > 9 && r.bike.crashed <= 0) { r.bike.crashed = 1.6; if (r === player) { audio?.sfx.crash(); chase.shake = 0.35; hitFx = 1; style.drop(); fx.burst(r.bike.pos, 14, true, 1.6); fx.chips(r.bike.pos, r.bike.vel, 10, [0.15, 0.08, 0.04]); } }
       else if (hit > 3 && r === player) audio?.sfx.thump(hit / 12);
     });
+    if (c.punch || c.kick || c.hit) c = { ...c, punch: false, kick: false, hit: false }; // one press, one swing
     riderContacts(riders, controls, FIXED, (a, b) => { if (a === player || b === player) audio?.sfx.thump(0.6); });
     for (const r of riders) {
       if (r === player && phase === 'race' && r.finished === undefined) while (splits.length < 11 && r.bike.s >= (splits.length + 1) * 500) splits.push(raceTime * 1000);
@@ -433,7 +471,7 @@ let shotN = 0, shotT = 0;
 function menuCamera(dt: number) {
   shotT += dt; menuT += dt; kitShow -= dt; const LEN = 9; if (shotT > LEN) { shotT = 0; shotN++; } const u = shotT / LEN;
   post.fade = kitShow > 0 ? 0 : Math.max(0, 1 - shotT * 1.6, (shotT - LEN + 0.5) * 2) * (menuT < 1 ? 0 : 1); let fov = 50;
-  if (kitShow > 0) { const s = 40, p = route.pointAt(s), t = route.tangentAt(s), y = groundHeight(data, p.x, p.z), a = Math.atan2(t.x, t.z) + 0.9 + Math.sin(menuT * 0.5) * 0.5; placeAt(player, s); player.bike.pos.y += 0.11; updateModel(player, dt); player.model.root.visible = true; const rx = Math.cos(a), rz = -Math.sin(a); camera.position.set(p.x + Math.sin(a) * 3.6, y + 1.35, p.z + Math.cos(a) * 3.6); camera.lookAt(p.x + rx * -0.95, y + 0.95, p.z + rz * -0.95); fov = 44; }
+  if (kitShow > 0) { const s = 40, p = route.pointAt(s), t = route.tangentAt(s), y = groundHeight(data, p.x, p.z), a = Math.atan2(t.x, t.z) + 0.9 + Math.sin(menuT * 0.5) * 0.5; placeAt(player, s); updateModel(player, dt, undefined, world.top); player.model.root.visible = true; const rx = Math.cos(a), rz = -Math.sin(a); camera.position.set(p.x + Math.sin(a) * 3.6, y + 1.35, p.z + Math.cos(a) * 3.6); camera.lookAt(p.x + rx * -0.95, y + 0.95, p.z + rz * -0.95); fov = 44; }
   else if (shotN % 4 === 0) { const a = bbYaw - 0.5 + u * 0.55, d = 84 - u * 14; camera.position.set(bb!.x + Math.sin(a) * d, BUDDHA_PLATFORM + 15 + u * 13, bb!.z + Math.cos(a) * d); camera.lookAt(bb!.x + Math.cos(a) * -17, BUDDHA_PLATFORM + 27, bb!.z - Math.sin(a) * -17); }
   else { const s0 = [0, 1180, 4720, 3250][shotN % 4], s = s0 + u * 46, p = route.pointAt(s), l = route.pointAt(s + 32), h = [0, 1.5, 3.2, 5.5][shotN % 4]; camera.position.set(p.x, groundHeight(data, p.x, p.z) + h, p.z); camera.lookAt(l.x, groundHeight(data, l.x, l.z) + h * 0.8 + 1, l.z); fov = 56; }
   camera.fov = fov; camera.updateProjectionMatrix();
@@ -478,6 +516,7 @@ function frame(now: number) {
   }
 
   const riding = !freeze && !fly.enabled && (phase === 'countdown' || phase === 'race' || phase === 'finished');
+  if (riding && c.shout) shout();
   if (riding) stepRace(dt, c);
   if (riding && phase !== 'countdown') traffic.update(dt, player.bike.s, riders.map((r) => r.bike), player.bike);
   crowd.update(freeze ? 0 : dt, phase === 'menu' || fly.enabled ? camera.position : player.bike.pos, riders.map((r) => r.bike));
@@ -497,7 +536,7 @@ function frame(now: number) {
     audio.sfx.update(dt, racing ? b.speed : 0, b.onGround, b.offRoad, c.pedal > 0, racing ? THREE.MathUtils.clamp((4500 - b.s) / 600, 0.15, 1) : 1, racing && phase !== 'paused' ? b.drift : 0, racing ? b.boosting : 0);
     if (b.lastLanding > 4) { audio.sfx.thump(b.lastLanding / 12); b.lastLanding = 0; }
   }
-  if (phase !== 'paused') for (const r of riders) updateModel(r, Math.max(dt, 1 / 240), HIGH ? camera.position : r === player ? undefined : player.bike.pos.clone().setY(1e4));
+  if (phase !== 'paused') for (const r of riders) updateModel(r, Math.max(dt, 1 / 240), HIGH ? camera.position : r === player ? undefined : player.bike.pos.clone().setY(1e4), world.top);
 
   if (viewCam) { camera.position.copy(viewCam.from); camera.lookAt(viewCam.to); camera.fov = 60; camera.updateProjectionMatrix(); }
   else if (phase === 'menu' && bb) menuCamera(dt);
@@ -516,9 +555,12 @@ function frame(now: number) {
     hud.update({
       speed: player.bike.speed, time: raceTime, s: player.bike.s, nuts: coconuts.collected, boost: player.bike.boost, boosting: player.bike.boosting, score: style.score, mult: style.mult, heat: style.heat,
       dots: [...rivals.filter(() => settings.rivals).map((r) => ({ x: r.bike.pos.x, z: r.bike.pos.z, me: false })), { x: player.bike.pos.x, z: player.bike.pos.z, me: true }],
-      place: settings.rivals ? place : undefined, of: riders.length, rows: settings.rivals ? order.map((r) => ({ name: r === player ? esc(getName() || 'You') : r.name, gap: player.bike.s - r.bike.s, me: r === player, col: hex(r.model.colours.jersey) })) : [],
+      place: settings.rivals ? place : undefined, of: riders.length, rows: settings.rivals ? order.map((r, i) => ({ n: i + 1, name: r === player ? esc(getName() || 'You') : r.name, gap: player.bike.s - r.bike.s, me: r === player, col: hex(r.model.colours.jersey) })) : [],
     });
   }
+  // leave out riders the camera cannot see (their shadows still count when they are close)
+  if (phase !== 'menu') { camera.updateMatrixWorld(); frus.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); for (const x of riders) { ball.center.copy(x.model.root.position); x.model.root.visible = frus.intersectsSphere(ball) || ball.center.distanceTo(camera.position) < 9; } }
+  if (phase === 'race' || phase === 'finished' || phase === 'countdown') banter.update(freeze ? 0 : dt, riders, player, camera, phase === 'race' && player.finished === undefined && settings.rivals);
   renderer.info.reset(); post.render(scene, camera, now / 1000);
   requestAnimationFrame(frame);
 }
@@ -529,8 +571,25 @@ Object.assign(window, { __scene: scene, __renderInfo: () => post.info });
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
-    player: player.bike, style, route, scene, riders, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
-    phase: () => phase,
+    player: player.bike, style, route, scene, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
+    phase: () => phase, get riders() { return riders; },
+    /** Test pose: freeze the race with a blow, a fall or a raised fist held at one moment, seen from the side. */
+    scrap: (what: 'punch' | 'kick' | 'fall' | 'fist', side: 1 | -1, u: number) => {
+      freeze = true; const b = player.bike, a = rivals[0], c = rivals[1]; for (const [r, o] of [[a, 1.5], [c, -1.7]] as const) { placeAt(r, b.s + 0.2, o); resetFight(r.fight); } resetFight(player.fight);
+      if (what === 'punch' || what === 'kick') { player.fight.swing = { kind: what, side, t: u, dur: 1, done: true, at: null }; (side > 0 ? a : c).fight.flinch = u > 0.4 ? 1 : 0; (side > 0 ? a : c).fight.flinchSide = side; }
+      if (what === 'fall') { a.bike.crashed = 1 - u; a.fight.fall = 1 - u; a.fight.fallDur = 1; a.fight.fallSide = side; } if (what === 'fist') { player.fight.shout = 9; banter.say(player, 'go', true); }
+      const t = route.tangentAt(b.s), q = what === 'fall' ? a.bike.pos : b.pos, k = what === 'fall' || side > 0 ? 1 : 1; viewCam = { from: new THREE.Vector3(q.x + t.x * 3.4 * k + b.right.x * 1.6, q.y + 1.5 + t.y * 3.4, q.z + t.z * 3.4 * k + b.right.z * 1.6), to: new THREE.Vector3(q.x, q.y + 0.8, q.z) }; hud.setVisible(what === 'fist');
+    },
+    /** How far each wheel sits above (+) or below (-) the road mesh, all the way down, by casting rays at what is drawn. */
+    wheels: (surfaces = ['road', 'terrain', 'sideroad'], lats = [-3.2, -1.1, 0, 1.6, 3.4, 4.8]) => {
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), g: THREE.Object3D[] = []; const names = new Set(surfaces); scene.traverse((o) => { if (names.has(o.name)) g.push(o); }); scene.updateMatrixWorld(true); const bad: string[] = []; let lo = 9, hi = -9, n = 0; const p = new THREE.Vector3();
+      for (let s = 30; s < route.length - 30; s += 23) for (const lat of lats) {
+        placeAt(player, s, lat); player.bike.lean = 0; updateModel(player, 1 / 60, undefined, world.top); player.model.root.updateMatrixWorld(true);
+        for (const w of player.model.wheels) { w.getWorldPosition(p); const R = w.position.y - player.model.pose.comp; ray.set(p.clone().setY(p.y + 3), down); const h = ray.intersectObjects(g, true)[0]; if (!h) continue; const gap = p.y - R - h.point.y; n++; lo = Math.min(lo, gap); hi = Math.max(hi, gap); if (Math.abs(gap) > 0.06) bad.push(`${Math.round(s)}/${lat}: ${gap.toFixed(2)}`); }
+      }
+      const cuts: string[] = []; for (const c of world.shortcuts) { let a = 9, z = -9; for (let q = 3; q < c.route.length - 3; q += 1.7) { const v = c.route.pointAt(q), t = c.route.tangentAt(q); player.bike.place(v.clone().setY(groundHeight(data, v.x, v.z)), Math.atan2(t.x, t.z)); player.bike.s = c.a + (c.b - c.a) * q / c.route.length; if (world.kickers.some((k) => Math.hypot(k.x - v.x, k.z - v.z) < 3.5)) continue; updateModel(player, 1 / 60, undefined, world.top); player.model.root.updateMatrixWorld(true); for (const w of player.model.wheels) { w.getWorldPosition(p); ray.set(p.clone().setY(p.y + 3), down); const h = ray.intersectObjects(g, true)[0]; if (h) { const d = p.y - (w.position.y - player.model.pose.comp) - h.point.y; a = Math.min(a, d); z = Math.max(z, d); } } } cuts.push(`${a.toFixed(2)}..${z.toFixed(2)}`); }
+      return { checked: n, lowest: +lo.toFixed(3), highest: +hi.toFixed(3), off: bad.length, where: bad.slice(0, 16), cuts };
+    },
     step: (sec: number, ctl: Partial<Controls> = {}) => {
       const base = { ...NONE, ...ctl };
       for (let t = 0; t < sec; t += FIXED) player.bike.step(FIXED, base, player.ground);

@@ -23,7 +23,7 @@ export interface WorldData {
 export class HeightGrid {
   constructor(readonly layer: Layer, readonly h: Float32Array) {}
 
-  /** Bilinear height at world (x, z); NaN outside the grid. */
+  /** Height at world (x, z) on the same two triangles per cell that are drawn, so feet and wheels meet the ground you see. NaN outside the grid. */
   sample(x: number, z: number): number {
     const { x0, z0, nx, nz, cell } = this.layer;
     const fx = (x - x0) / cell, fz = (z - z0) / cell;
@@ -32,7 +32,7 @@ export class HeightGrid {
     const tx = fx - i, tz = fz - j;
     const a = this.h[j * nx + i], b = this.h[j * nx + i + 1];
     const c = this.h[(j + 1) * nx + i], d = this.h[(j + 1) * nx + i + 1];
-    return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+    return tx + tz <= 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
   }
 }
 

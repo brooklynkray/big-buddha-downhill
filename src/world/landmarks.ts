@@ -61,6 +61,11 @@ const both = (f: (l: 0 | 1) => THREE.BufferGeometry): [THREE.BufferGeometry, THR
 
 export interface Placed { kind: string; name: string; s: number; pos: THREE.Vector3; camera: { from: THREE.Vector3; to: THREE.Vector3 } }
 
+/** Things beside the road that a bike should bounce off, and the raised concrete of the car park. */
+export const solids: [number, number][][] = [];
+export const slab: { poly: [number, number][]; y: number } = { poly: [], y: 0 };
+const solid = (x: number, z: number, yaw: number, w: number, d: number) => { const c = Math.cos(yaw), n = Math.sin(yaw); solids.push(([[-w, -d], [w, -d], [w, d], [-w, d]] as const).map(([a, b]) => [x + (a * c + b * n) / 2, z + (-a * n + b * c) / 2])); };
+
 export function buildLandmarks(d: GameData, route: Route) {
   const group = new THREE.Group();
   const placed: Placed[] = [];
@@ -117,7 +122,7 @@ export function buildLandmarks(d: GameData, route: Route) {
     const sg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
     const pt = concrete().clone(); pt.needsUpdate = true; pt.repeat.set(0.25, 0.25); pt.wrapS = pt.wrapT = THREE.RepeatWrapping;
     const pm = lam({ map: pt, color: 0xb8b4aa }); pm.polygonOffset = true; pm.polygonOffsetFactor = -3;
-    const surf = new THREE.Mesh(sg, pm); surf.position.y = y + 0.08; surf.receiveShadow = true; group.add(surf);
+    const surf = new THREE.Mesh(sg, pm); surf.position.y = y + 0.08; surf.name = 'terrain'; slab.poly = park.poly; slab.y = y + 0.08; surf.receiveShadow = true; group.add(surf);
     // parked tuk tuks and cars in rows inside the car park polygon
     const inside = (px: number, pz: number) => { let c = false; const p = park.poly!; for (let a = 0, b = p.length - 1; a < p.length; b = a++) { const [xa, za] = p[a], [xb, zb] = p[b]; if ((za > pz) !== (zb > pz) && px < ((xb - xa) * (pz - za)) / (zb - za) + xa) c = !c; } return c; };
     const xs = park.poly.map((p) => p[0]), zs = park.poly.map((p) => p[1]);
@@ -128,6 +133,7 @@ export function buildLandmarks(d: GameData, route: Route) {
       k++;
       if (k % 3 === 0) continue;
       const item = { p: new THREE.Vector3(x, y + 0.05, z), yaw: (k % 2 ? 0 : Math.PI) + (k % 5) * 0.03 };
+      solid(x, z, item.yaw, 1.8, 4);
       if (k % 4 < 2) tuks[k % 4].push(item); else cars[k % 3].push(item);
     }
     const tukCols: [number, number][] = [[0xd7261e, 0xffd400], [0x1e5bd7, 0xffffff], [0x7ed321, 0x1e5bd7], [0xffc400, 0xd7261e]]; // red, blue, lime, yellow as in the reference photos
@@ -135,7 +141,7 @@ export function buildLandmarks(d: GameData, route: Route) {
     [0xf2f2f2, 0x222222, 0xb5b9bd].forEach((c, i) => cars[i].length && group.add(instanced(both((l) => carGeometry(c, l)), VEHICLE_MAT, cars[i])));
     // tuk tuk rank right by the start line
     const rank: { p: THREE.Vector3; yaw: number }[] = [];
-    for (let i = 0; i < 4; i++) { const p = roadside(14 + i * 4.5, -1, 2.2); rank.push({ p, yaw: Math.atan2(route.tangentAt(14).x, route.tangentAt(14).z) }); }
+    for (let i = 0; i < 4; i++) { const p = roadside(14 + i * 4.5, -1, 2.2); const yaw = Math.atan2(route.tangentAt(14).x, route.tangentAt(14).z); rank.push({ p, yaw }); solid(p.x, p.z, yaw, 1.8, 4); }
     group.add(instanced(both((l) => tukTukGeometry(0xd7261e, 0xffd400, l)), VEHICLE_MAT, rank.slice(0, 2)));
     group.add(instanced(both((l) => tukTukGeometry(0xffc400, 0xd7261e, l)), VEHICLE_MAT, rank.slice(2)));
   }
@@ -155,7 +161,7 @@ export function buildLandmarks(d: GameData, route: Route) {
       const table = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.75, 8), lam({ color: 0xeeeeee })); table.position.set(-3 + i * 3, 0.38, 5.2); cafe.add(table);
     }
     cafe.position.copy(p).addScaledVector(route.rightAt(s), side * 5); cafe.position.y = H(cafe.position.x, cafe.position.z);
-    cafe.rotation.y = faceRoad(s, side);
+    cafe.rotation.y = faceRoad(s, side); solid(cafe.position.x, cafe.position.z, cafe.rotation.y, 9, 6);
     group.add(cafe);
     placed.push({ kind: 'cafe', name: 'Cafe by the car park', s, pos: cafe.position.clone(), camera: cam(s, side, 26, 4) });
   }
@@ -165,7 +171,7 @@ export function buildLandmarks(d: GameData, route: Route) {
     for (let s = 34; s < 120; s += 5.5) {
       const p = roadside(s, -1, 4.5);
       const k = Math.round((s - 34) / 5.5), st = marketStall(s, kinds[k % kinds.length], [0x4f9a68, 0x3f8a5c, 0x5aa574][k % 3]);
-      st.position.copy(p); st.rotation.y = faceRoad(s, -1);
+      st.position.copy(p); st.rotation.y = faceRoad(s, -1); solid(p.x, p.z, st.rotation.y, 5, 3.3);
       group.add(st);
     }
   }
@@ -181,6 +187,7 @@ export function buildLandmarks(d: GameData, route: Route) {
     top.position.y = 6.6; arch.add(top);
     const chk = new THREE.Mesh(new THREE.PlaneGeometry(route.width + 3.6, 0.5), lam({ map: chequer(), side: THREE.DoubleSide })); chk.position.set(0, 5.6, 0.51); arch.add(chk);
     arch.position.set(p.x, p.y, p.z); arch.rotation.y = yaw + Math.PI;
+    for (const sx of [-1, 1]) solid(p.x + r.x * sx * (half + 1.2), p.z + r.z * sx * (half + 1.2), yaw, 1.2, 1.2);
     arch.traverse((o) => { o.castShadow = true; });
     group.add(arch);
     const line = new THREE.Mesh(new THREE.PlaneGeometry(route.width, 0.8), lam({ map: chequer() }));

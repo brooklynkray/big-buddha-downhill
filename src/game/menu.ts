@@ -61,6 +61,8 @@ export class Overlay {
 }
 
 export function resultsTable(rows: { name: string; time: number | null; me: boolean; dnfS?: number }[], best: number | null): string {
-  return `<table class="ov-table">${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${i + 1}</td><td>${r.name}</td><td>${r.time !== null ? fmtTime(r.time) : `${((r.dnfS ?? 0) / 1000).toFixed(2)} km to go`}</td></tr>`).join('')}</table>
+  // a big field: the podium, and whoever finished around you
+  const me = rows.findIndex((r) => r.me), show = rows.map((r, i) => ({ r, i })).filter(({ i }) => rows.length < 9 || i < 3 || Math.abs(i - Math.max(5, Math.min(rows.length - 3, me))) <= 2);
+  return `<table class="ov-table">${show.map(({ r, i }) => `<tr class="${r.me ? 'me' : ''}"><td>${i + 1}</td><td>${r.name}</td><td>${r.time !== null ? fmtTime(r.time) : `${((r.dnfS ?? 0) / 1000).toFixed(2)} km to go`}</td></tr>`).join('')}</table>
   ${best ? `<div class="ov-best">Personal best ${fmtTime(best)}</div>` : ''}`;
 }

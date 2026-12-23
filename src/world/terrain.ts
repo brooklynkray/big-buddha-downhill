@@ -60,7 +60,7 @@ export function buildTerrain(grid: HeightGrid, o: TerrainOptions): THREE.Group {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, o.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; group.add(mesh);
+    const mesh = new THREE.Mesh(g, o.material); mesh.name = 'terrain'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; group.add(mesh);
   }
   return group;
 }
