@@ -1,16 +1,19 @@
-# Big Buddha Downhill
+<h1 align="center">Big Buddha Downhill</h1>
 
-<p align="center">
-  <a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="https://img.shields.io/badge/%E2%96%B6-play%20in%20your%20browser-2ea44f" alt="play in your browser"></a>
-  <a href="https://buymeacoffee.com/brooklynkrm"><img src="https://img.shields.io/badge/%E2%98%95-buy%20me%20a%20coffee-ffdd00" alt="buy me a coffee"></a>
-</p>
+<p align="center"><b>5.8 km. 360 m of drop. Five rivals, and traffic coming up the other side.</b></p>
 
-An arcade downhill mountain-bike race down the real road from the **Big Buddha in Phuket, Thailand, to Chalong**: 5.8 km and about 360 m of drop, against five rivals.
+<p align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="docs/title.png" alt="The title screen, with the Big Buddha above the palm trees" width="100%"></a></p>
 
-**▶ Play it here: https://brooklynkray.github.io/big-buddha-downhill/**
+<h3 align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/">▶ Play it now, free, in your browser</a></h3>
 
-<p align="center"><sub>Free to play, no sign-up, works on phones, tablets and computers ·
+<p align="center"><sub>Phone, tablet or computer · no sign-up ·
   <a href="https://buymeacoffee.com/brooklynkrm">support the project ☕</a></sub></p>
+
+An arcade downhill mountain bike race down the real road from the **Big Buddha in Phuket, Thailand, to Chalong**, built from real map and elevation data.
+
+| Off the start line | Past the rabbit cafe |
+|---|---|
+| ![Six riders leaving the car park](docs/race.png) | ![The road down past the rabbit cafe](docs/rabbit-cafe.png) |
 
 > **This is a rough first version.** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops, though, are generic stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
 
