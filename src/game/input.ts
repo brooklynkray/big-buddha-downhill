@@ -1,6 +1,6 @@
 // Keyboard + gamepad + on-screen touch input, merged into one control state.
 import { touch } from './touch';
-export interface Controls { steer: number; pedal: number; brake: number; tuck: boolean; bump: boolean; pause: boolean; restart: boolean; confirm: boolean; boost?: boolean; hop?: boolean }
+export interface Controls { steer: number; pedal: number; brake: number; tuck: boolean; bump: boolean; pause: boolean; restart: boolean; confirm: boolean; boost?: boolean; hop?: boolean; punch?: boolean; kick?: boolean; /** punch or kick, whichever reaches */ hit?: boolean; shout?: boolean }
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
@@ -44,7 +44,8 @@ export function readControls(): Controls {
   let brake = k('KeyS', 'ArrowDown') ? 1 : 0;
   let tuck = k('KeyC');
   let boost = k('ShiftLeft', 'ShiftRight', 'KeyE');
-  let bump = p('Space');
+  let bump = p('Space'), hit = false, shout = p('KeyT', 'KeyG');
+  const punch = p('KeyQ', 'KeyJ'), kick = p('KeyF', 'KeyK');
   let pause = p('Escape', 'KeyP');
   let restart = p('KeyR');
   let confirm = p('Enter', 'Space');
@@ -58,7 +59,8 @@ export function readControls(): Controls {
     if (ay < -0.35) pedal = Math.max(pedal, 1);
     if (ay > 0.35) brake = Math.max(brake, (ay - 0.35) / 0.65);
     pedal = Math.max(pedal, pad.buttons[7]?.value ?? 0, b[0] ? 1 : 0);   // RT or A
-    brake = Math.max(brake, pad.buttons[6]?.value ?? 0, b[1] ? 1 : 0);   // LT or B
+    hit = edge(1); shout = shout || edge(12) || edge(11);                   // B; d-pad up or right stick click
+    brake = Math.max(brake, pad.buttons[6]?.value ?? 0, b[13] ? 1 : 0);  // LT or d-pad down
     boost = boost || !!b[4] || !!b[5] || !!b[3];                            // bumpers or Y
     bump = bump || edge(2);                                                 // X
     pause = pause || edge(9);                                               // Start
@@ -75,9 +77,10 @@ export function readControls(): Controls {
   if (touch.brake) brake = 1;
   boost = boost || touch.boost;
   bump = bump || touch.bump; touch.bump = false;
+  hit = hit || touch.hit; touch.hit = false; shout = shout || touch.shout; touch.shout = false;
   pause = pause || touch.pause; touch.pause = false;
   pressed.clear();
-  return { steer, pedal, brake, tuck, bump, pause, restart, confirm, boost };
+  return { steer, pedal, brake, tuck, bump, pause, restart, confirm, boost, punch, kick, hit, shout };
 }
 
 // Menu navigation (edge-triggered): arrows / WASD / d-pad / stick, Enter / A to confirm, Esc / B to go back.

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { type GameData, groundHeight } from '../core/data';
 import { Route } from '../core/route';
 import { buildTerrain, groundMaterial, type GroundMix } from './terrain';
-import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadMaterial } from './road';
+import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadTop, roadMaterial } from './road';
 import { buildSky, buildLights, aimSun, light, TIME, TOUCH } from './sky';
 import { art } from './art';
 import { upgradeMaterials } from './materials';
@@ -22,6 +22,8 @@ import { findShortcuts, carveShortcuts, placeKickers, kickerMeshes, kickerHeight
 
 export interface World {
   scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[]; shortcuts: Shortcut[]; kickers: Kicker[]; places: { cat: string; name: string; s: number; pos: THREE.Vector3 }[]; placeFootprints: [number, number][][]; height(x: number, z: number): number;
+  /** Height of what you can see underfoot, which sits a little above the bare ground the physics rides on. */
+  top(x: number, z: number, hint: number): number;
   update(dt: number, camera: THREE.PerspectiveCamera, focus: THREE.Vector3): void;
 }
 
@@ -131,6 +133,11 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   return {
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
+    top: (() => { const v = new THREE.Vector3(); return (x: number, z: number, hint: number) => {
+      const g = groundHeight(data, x, z), k = kickerHeight(kickers, x, z); let y = g + 0.02; v.set(x, 0, z);
+      for (const c of shortcuts) if (hint > c.a - 30 && hint < c.b + 30) { const q = c.route.project(v); if (q.dist < c.halfW) { const a = c.route.pointAt(q.s); y = Math.max(y, a.y + 0.08); } }
+      const p = route.project(v, hint, 12), t = p.dist < route.width / 2 + 2.4 ? roadTop(p.s, p.lateral) : null; if (t !== null) y = Math.max(y, t); return y + k;
+    }; })(),
     update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); updateFar(camera.position); if (bNear && bFar && bbl) { const close = Math.hypot(camera.position.x - bbl.x, camera.position.z - bbl.z) < (opts.high ? 330 : 120); bNear.visible = close; bFar.visible = !close; } },
   };
 }

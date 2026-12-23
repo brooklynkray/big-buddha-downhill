@@ -25,7 +25,7 @@ export class Traffic {
   onNear?: (v: Vehicle, gap: number) => void; private side = new WeakMap<Vehicle, number>();
   impacts = 0; // hits harder than 3 m/s, for the headless tests
 
-  constructor(private route: Route, private roadY = (s: number) => route.pointAt(s).y) {
+  constructor(private route: Route, private roadY: (s: number, lateral: number) => number = (s) => route.pointAt(s).y) {
     const made = new Map<string, THREE.BufferGeometry>(); let id = 0; const pair = (f: (l: 0 | 1) => THREE.BufferGeometry) => { const k = id++; return ([0, 1] as const).map((l) => () => made.get(`${k}.${l}`) ?? (made.set(`${k}.${l}`, f(l)), made.get(`${k}.${l}`)!)); };
     this.geos = {
       car: [0xf2f2f2, 0x1c1c1c, 0xb3202a, 0x8a8f96].map((c) => pair((l) => carGeometry(c, l))).concat([0xf2f2f2, 0xd8b23a, 0x1f4e8c].map((c) => pair((l) => hatchGeometry(c, l))), [0xf5f5f5, 0xb8bcc2].map((c) => pair((l) => vanGeometry(c, l)))),
@@ -125,7 +125,7 @@ export class Traffic {
 
   private pose(v: Vehicle) {
     const R = this.route, t = R.tangentAt(v.s), p = R.pointAt(v.s).addScaledVector(R.rightAt(v.s), v.lat);
-    p.y = this.roadY(v.s) + 0.06;
+    p.y = this.roadY(v.s, v.lat);
     v.heading.set(t.x * v.dir, 0, t.z * v.dir).normalize();
     const yaw = Math.atan2(v.heading.x, v.heading.z), pitch = -Math.asin(THREE.MathUtils.clamp(t.y * v.dir, -1, 1));
     if (v.rider) {

@@ -72,6 +72,11 @@ export class Sfx {
   trick(mult: number) { const b = 392 * Math.pow(2, Math.min(7, mult - 1) / 12); [1, 1.25, 1.5, 2].forEach((k, i) => this.tone(b * k, b * k * 1.01, i * 0.055, 0.22, 0.2)); }
   close() { this.tone(1500, 260, 0, 0.32, 0.16, 'sawtooth'); }
   hop() { this.tone(150, 330, 0, 0.13, 0.35, 'sine'); }
+  private hiss(f: number, len: number, vol: number, at = 0, q = 0.8) { const t = this.ctx.currentTime + at, s = this.ctx.createBufferSource(), n = Math.floor(this.ctx.sampleRate * len), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; s.buffer = b; const l = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); l.type = 'bandpass'; l.frequency.value = f; l.Q.value = q; g.gain.value = vol; s.connect(l); l.connect(g); g.connect(this.out); s.start(t); }
+  /** an arm or a leg through the air, a slap or a boot landing, and a bike going down */
+  swish(v: number) { this.hiss(1400, 0.16, 0.35 * v, 0.05); }
+  smack(boot: boolean, v: number) { this.thump((boot ? 1 : 0.7) * v); this.hiss(boot ? 700 : 1900, 0.09, 1.3 * v); this.tone(boot ? 170 : 260, 60, 0, 0.12, 0.4 * v, 'sine'); }
+  clatter(v: number) { [0, 0.09, 0.2, 0.34, 0.52].forEach((a, i) => { this.tone(900 + 500 * Math.sin(i * 7), 500, a, 0.08, 0.10 * v, 'square'); this.hiss(3000, 0.1, 0.4 * v, a); }); this.hiss(900, 0.8, 0.5 * v, 0.1, 0.5); }
   beep(go: boolean) { this.tone(go ? 880 : 440, go ? 880 : 440, 0, go ? 0.6 : 0.22, 0.25, 'square'); }
 
   crash() { this.thump(1); for (let i = 0; i < 6; i++) this.click(this.ctx.currentTime + i * 0.03, 0.2); }
