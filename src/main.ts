@@ -243,7 +243,7 @@ function creditsScreen() {
     Road, buildings and landmarks: © OpenStreetMap contributors, available under the Open Database Licence (openstreetmap.org/copyright).<br>
     Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
     provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>
-    Skies, ground, bark and leaf photographs: <a href="https://polyhaven.com" target="_blank" rel="noopener" style="color:#ffb21f">Poly Haven</a>, public domain (CC0). Fonts: Barlow and Kanit, SIL Open Font Licence.<br>
+    Skies, ground, bark and leaf photographs: <a href="https://polyhaven.com" target="_blank" rel="noopener" style="color:#ffb21f">Poly Haven</a>, public domain (CC0). Shouting: synthetic voices made with Chatterbox (MIT) and a Piper voice trained on the VCTK Corpus, University of Edinburgh (CC BY 4.0). Fonts: Barlow and Kanit, SIL Open Font Licence.<br>
     The bikes, riders, people, animals, vehicles, Big Buddha, signs, music and sounds are original, sculpted and made in code for this game.<br>
     Shop signs are original lookalikes, not real logos. Not affiliated with any business shown.<br><br>
     Enjoying it? <a href="https://buymeacoffee.com/brooklynkrm" target="_blank" rel="noopener" style="color:#ffd400">Buy me a coffee ☕</a></div>`);

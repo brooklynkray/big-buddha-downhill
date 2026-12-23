@@ -4,6 +4,26 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V10 (23 December 2026)
+
+The street fight: a much bigger pack, and you can knock them off.
+
+### Added
+- **Fifteen rivals** on a computer, eleven on phones and tablets, and nine on Low detail. Ten new faces, including Tiger, Big Ron, Jaz and Spanner.
+- **Punch and kick.** Q punches and F kicks (Ⓑ on a controller, HIT on a touch screen). Everybody has a balance bar: empty it and they come off, tumble down the road and climb back on. They fight back, and they hold a grudge.
+- **Banter.** T, D-pad up or SHOUT has your rider shake a fist and shout at somebody, out loud and in a speech bubble. They usually have an answer. It is cheeky by default; **Banter** in the menu has an adults only setting with swearing in it, switched off until you choose it.
+- The results screen counts how many riders you knocked off.
+
+### Changed
+- **A new road surface**: finer tarmac that no longer repeats, crazing where it is worn, tar sealed cracks and tyre marks into the bends.
+- Space only jumps now. HIT does the barging.
+- On a controller Ⓑ is now the hit button, so brake with LT or by pulling the stick back.
+- With a big field, the standings show the riders around you.
+- Market stalls, parked cars and tuk tuks, the café and the start arch are solid. You used to ride straight through them.
+
+### Fixed
+- Bike wheels no longer sink into the road, the car park or the grass. They were up to 11 cm too low.
+
 ## V9 (23 December 2026)
 
 The big one: the whole game has been rebuilt to look and ride like a proper racing game.

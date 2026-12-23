@@ -84,3 +84,12 @@ Living handover file. A new session should read this first, then `git log --onel
 - Cost: `vegetation.ts` has full, far and speck versions of each tree, plus a simple copy that only casts shadows. `bundle.ts` merges still, plain coloured meshes. Touch devices get smaller shadow maps, 2x smoothing and fewer plants (`TOUCH` in sky.ts): about 175 MB of graphics memory against 280 MB on a laptop.
 - Riding: `game/bike.ts` (`arcade` is on for a person and off for the autopilot, so ride.mjs stays comparable with V8), `style.ts`, `fx.ts`, `chasecam.ts`, `hud.ts`.
 - Checks: set `PORT` for another dev server. `play.mjs` (real key presses), `finish.mjs` (results; blocks the leaderboard), `ride.mjs`, `touchtest.mjs`, `landmarks.mjs` (`PART=0/2` shares the work, `FROM=n`), `cost.mjs`, `memory.mjs`, `weigh.mjs`, `shots.mjs`. A blank canvas or 0 draw calls in a test usually means the NVIDIA card is out of memory: run on Intel (`GPU=intel`), two at a time.
+
+## V10: street fight (23 December 2026)
+- Brooklyn asked for a much bigger pack, punching and kicking riders off, a shout button, no sinking wheels and a better road. Swearing is his idea, but children play this too, so it is a menu setting that starts switched off. Keep it that way.
+- **Wheels:** physics still rides on `world.height`. What you see is `world.top(x, z, hint)`: road crown and shoulders (`roadTop` in road.ts), shortcut ribbon, car park slab (`slab` in landmarks.ts), or the ground. `updateModel` puts both wheels on it. `HeightGrid.sample` uses the same triangles as the drawn terrain. Check with `node tools/fight.mjs <out>`: it casts rays at 3,000 spots. Expect about 5 off, all at wooden ramps, which it does not count as ground.
+- **Fighting:** `src/game/fight.ts` (balance `guts`, swings, grudges, falls), poses in `models/rider.ts` (`punch`, `kick`, `flinch`, `fist`, `fall`), effects in `brawl` in main.ts. After a fall you are safe for 3.5 s, and only one rival at a time swings at the player.
+- **Banter:** `src/game/banter.ts` holds the lines, bubbles and balance bars. Voices are one mp3 with a json of start and length per line, `p|r` (player or rival), `m|f`, then the line. The rude file is only downloaded when the setting is on.
+- **Pack:** `PACK` in main.ts, `?pack=n` to override. Riders further than 32 m drop small parts and most shadows; riders out of view are not drawn.
+- `solids` in landmarks.ts: stalls, parked cars, café and arch are obstacles.
+
