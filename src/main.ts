@@ -64,7 +64,8 @@ const saveSettings = () => {
 // sharpness follows the frame rate: a slow phone quietly draws fewer pixels instead of stuttering
 start(settings.quality);
 let sharp = 1;
-function applyQuality() { const most = Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over)); renderer.setPixelRatio(Math.max(Math.min(detail.ratioMin, most), most * sharp)); }
+const full = () => Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over), Math.sqrt((detail.pixels * 1e6) / (innerWidth * innerHeight)));
+function applyQuality() { const most = full(); renderer.setPixelRatio(Math.max(Math.min(detail.ratioMin, most), most * sharp)); }
 
 // if a device runs out of graphics memory the picture would just go white: come back in Low detail and say so
 canvas.addEventListener('webglcontextlost', (e) => {
@@ -489,17 +490,17 @@ function menuCamera(dt: number) {
  * draw (shorter distances), a busy graphics chip gets fewer pixels. If a cut does not help, it is given back, so nobody ends up with a blurry
  * picture for nothing (a phone in low power mode, for one, never goes above 30 however little it draws).
  */
-let busy = 0, tried: { what: 'sharp' | 'ease'; from: number; ms: number } | null = null, rest = 2, late = 0;
+let busy = 0, tried: { what: 'sharp' | 'ease'; from: number; ms: number } | null = null, windows = 0, late = 0; const useless = { sharp: 2, ease: 2 }; // until when each dial is left alone
 function adapt(dt: number, work: number) {
   if (freeze || phase === 'menu' || phase === 'paused' || dt >= 0.1) return; // one long pause is a hiccup, not a slow device
   sharpT += dt; busy += work / 1000; sharpN++; if (sharpT < 1.5) return;
-  const ms = (sharpT / sharpN) * 1000, cpu = (busy / sharpN) * 1000; sharpT = sharpN = busy = 0; rest--; late = ms > 18.5 ? late + 1 : 0;
-  if (tried) { const t = tried; tried = null; if (ms > 18.5 && ms > t.ms * 0.95) { if (t.what === 'sharp') { sharp = t.from; applyQuality(); } else detail.ease = t.from; rest = 14; return; } }
-  if (late > 1 && rest <= 0) {
-    const worked = cpu > 11 || cpu > ms * 0.7, low = detail.ratioMin / Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over));
-    if (worked && detail.ease > 0.45) { tried = { what: 'ease', from: detail.ease, ms }; detail.ease = Math.max(0.45, detail.ease - 0.18); }
-    else if (sharp > low) { tried = { what: 'sharp', from: sharp, ms }; sharp = Math.max(low, sharp - (ms > 30 ? 0.16 : 0.09)); applyQuality(); }
-    else if (detail.ease > 0.45) { tried = { what: 'ease', from: detail.ease, ms }; detail.ease = Math.max(0.45, detail.ease - 0.18); }
+  const ms = (sharpT / sharpN) * 1000, cpu = (busy / sharpN) * 1000; sharpT = sharpN = busy = 0; windows++; late = ms > 18.5 ? late + 1 : 0;
+  if (tried) { const t = tried; tried = null; if (ms > 18.5 && ms > t.ms * 0.95) { useless[t.what] = windows + 14; if (t.what === 'sharp') { sharp = t.from; applyQuality(); } else detail.ease = t.from; } }
+  if (late > 1) {
+    const low = detail.ratioMin / full(), can = { ease: detail.ease > 0.45 && windows > useless.ease, sharp: sharp > low && windows > useless.sharp };
+    const what = (cpu > 11 || cpu > ms * 0.7) && can.ease ? 'ease' : can.sharp ? 'sharp' : can.ease ? 'ease' : null; if (!what) return;
+    tried = { what, from: what === 'ease' ? detail.ease : sharp, ms };
+    if (what === 'ease') detail.ease = Math.max(0.45, detail.ease - 0.18); else { sharp = Math.max(low, sharp - (ms > 22 ? 0.16 : 0.09)); applyQuality(); }
   } else if (ms < 17.4 && cpu < 9 && Math.random() < 0.15) { if (sharp < 1) { sharp = Math.min(1, sharp + 0.06); applyQuality(); } else if (detail.ease < 1) detail.ease = Math.min(1, detail.ease + 0.09); }
 }
 
@@ -508,7 +509,7 @@ function frame(now: number) {
   const began = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   // only when it really changes: setting the size, even to the same one, makes the browser throw the picture away and start again
-  if (innerWidth !== seenW || innerHeight !== seenH) { seenW = innerWidth; seenH = innerHeight; renderer.setSize(seenW, seenH, false); }
+  if (innerWidth !== seenW || innerHeight !== seenH) { seenW = innerWidth; seenH = innerHeight; applyQuality(); renderer.setSize(seenW, seenH, false); }
   camera.aspect = innerWidth / innerHeight;
   const c = readControls();
   const nav = readNav();

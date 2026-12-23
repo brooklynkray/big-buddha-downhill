@@ -18,16 +18,16 @@ export function model(name: string): THREE.BufferGeometry {
 
 /** Paint: colour, roughness, metalness and clear lacquer (0..1) for each material number. */
 export type Paint = [colour: number, rough: number, metal?: number];
-export interface PaintOpt { vertex?: string; fragment?: string; head?: string; uniforms?: Record<string, THREE.IUniform>; key?: string; side?: THREE.Side; grime?: number }
+export interface PaintOpt { vertex?: string; fragment?: string; head?: string; uniforms?: Record<string, THREE.IUniform>; key?: string; side?: THREE.Side; grime?: number; /** 1: melts away right in front of the camera, so it never blocks the view */ seen?: THREE.IUniform }
 export function paintMaterial(pal: Paint[], o: PaintOpt = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0, side: o.side ?? THREE.FrontSide }); const n = 12, a: THREE.Vector4[] = [], b: number[] = [];
   for (let i = 0; i < n; i++) { const p = pal[Math.min(i, pal.length - 1)], c = new THREE.Color(p[0]); a.push(new THREE.Vector4(c.r, c.g, c.b, p[1])); b.push(p[2] ?? 0); }
   m.userData.pal = a;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uPal = { value: a }; s.uniforms.uMet = { value: b }; Object.assign(s.uniforms, o.uniforms ?? {});
+    s.uniforms.uPal = { value: a }; s.uniforms.uMet = { value: b }; Object.assign(s.uniforms, o.uniforms ?? {}, o.seen ? { uSeen: o.seen } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aMat; varying vec2 vMat; varying vec3 vBind; ${o.head ?? ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvMat = aMat; vBind = position; ${o.vertex ?? ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 uPal[${n}]; uniform float uMet[${n}]; varying vec2 vMat; varying vec3 vBind; float gRough; float gMetal; ${NOISE} ${o.head ?? ''}`)
-      .replace('#include <map_fragment>', `int mi = int(vMat.x + .5); vec4 pc = uPal[mi]; vec3 pcol = pc.rgb; gRough = pc.a; gMetal = uMet[mi]; ${o.fragment ?? ''}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 uPal[${n}]; uniform float uMet[${n}]; varying vec2 vMat; varying vec3 vBind; float gRough; float gMetal; ${o.seen ? 'uniform float uSeen;' : ''} ${NOISE} ${o.head ?? ''}`)
+      .replace('#include <map_fragment>', `${o.seen ? 'if (uSeen > .5 && smoothstep(1.5, 3.3, vViewPosition.z) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .99 + .005) discard;' : ''} int mi = int(vMat.x + .5); vec4 pc = uPal[mi]; vec3 pcol = pc.rgb; gRough = pc.a; gMetal = uMet[mi]; ${o.fragment ?? ''}
         float gr = vn(vBind.xz * 7. + vBind.y * 5.) * .6 + vn(vBind.xy * 23. + vBind.z * 19.) * .4; pcol *= 1. - ${(o.grime ?? 0.2).toFixed(2)} * smoothstep(.45, .9, gr); gRough = clamp(gRough + (gr - .5) * .16, .04, 1.); diffuseColor.rgb = pcol;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gMetal;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vMat.y; reflectedLight.indirectSpecular *= vMat.y * vMat.y; reflectedLight.directDiffuse *= mix(.55, 1., vMat.y);');

@@ -9,7 +9,7 @@ const p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error'
 await p.goto(`http://localhost:${process.env.PORT ?? 5173}/?auto&nointro&s=${from}${detail ? `&q=${detail}` : ''}${extra}`); await p.waitForFunction(() => window.__state?.ready, null, { timeout: 90000 });
 const slow = Number(process.env.SLOW ?? (touch ? 4 : 1)); if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
 await p.waitForTimeout(5000); await p.evaluate(() => { window.__game.frames.length = 0; }); await p.waitForTimeout(Number(process.env.SECS ?? 20) * 1000);
-console.log(kind, detail || 'default', 'from', from, JSON.stringify(await p.evaluate(() => {
+console.log(kind, detail || 'default', 'from', from, await p.evaluate(() => (window.__game.frames.length < 5 ? `NO FRAMES phase ${window.__game.phase()}` : '')), JSON.stringify(await p.evaluate(() => {
   const f = window.__game.frames, d = f.slice(1).map((x, i) => x[0] - f[i][0]).sort((a, b) => a - b), j = f.map((x) => x[1]).sort((a, b) => a - b), q = (a, u) => +a[Math.floor((a.length - 1) * u)].toFixed(1), cv = document.querySelector('canvas');
   const sec = (f.at(-1)[0] - f[0][0]) / 1000; return { fps: +(f.length / sec).toFixed(1), frame: { mid: q(d, 0.5), p95: q(d, 0.95), p99: q(d, 0.99), worst: q(d, 1) }, hitchesPerMin: Math.round(d.filter((x) => x > 50).length / sec * 60), work: { mid: q(j, 0.5), p95: q(j, 0.95), worst: q(j, 1) }, ktris: Math.round(f.reduce((a, x) => a + x[2], 0) / f.length / 1000), size: `${cv.width}x${cv.height}`, sharp: +window.__game.sharp().toFixed(2), ease: +window.__game.detail.ease.toFixed(2), s: Math.round(window.__game.player.s) };
 }))); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); await b.close();

@@ -20,10 +20,10 @@ export function leafMaterial(high: boolean): THREE.MeshLambertMaterial {
   const key = `leaf${high}`; const had = mats.get(key); if (had) return had;
   const m = new THREE.MeshLambertMaterial({ map: art.leaves, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }); m.alphaToCoverage = high;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uT = TIME; s.uniforms.lN = { value: art.leavesN };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBend; uniform float uT; varying float vAo;')
+    s.uniforms.uT = TIME; s.uniforms.lN = { value: art.leavesN }; s.uniforms.uBark = { value: art.map.bark };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBend; uniform float uT; varying float vAo; varying vec3 vWood;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vAo = color.r;
+        vAo = color.r; vWood = vec3(-1.); if (color.g < 0.) { vAo = .55; vWood = vec3(color.r, -color.g, color.b); } // trunks: the colour is their tint
         #ifdef USE_INSTANCING
           vec3 ip = instanceMatrix[3].xyz; float ph = ip.x * .13 + ip.z * .17; float g = .6 + .4 * sin(uT * .45 + ip.x * .012 + ip.z * .009);
           transformed.xz += vec2(sin(uT * 1.5 + ph), cos(uT * 1.2 + ph)) * aBend * .16 * g; transformed.y += sin(uT * 3.4 + ph + position.x * 1.7 + position.z) * aBend * .055 * g;
@@ -33,13 +33,13 @@ export function leafMaterial(high: boolean): THREE.MeshLambertMaterial {
         #else
           vColor = vec4(1.);
         #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D lN; varying float vAo;')
-      .replace('#include <alphatest_fragment>', `diffuseColor.a = (diffuseColor.a - .42) / max(fwidth(diffuseColor.a), .06) + .5; if (diffuseColor.a < .5${high ? ' - .45' : ''}) discard; diffuseColor.a = clamp(diffuseColor.a, 0., 1.); diffuseColor.rgb *= 1.28;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D lN, uBark; varying float vAo; varying vec3 vWood;')
+      .replace('#include <alphatest_fragment>', `diffuseColor.a = (diffuseColor.a - .42) / max(fw, .06) + .5; if (diffuseColor.a < .5${high ? ' - .45' : ''}) discard; diffuseColor.a = clamp(diffuseColor.a, 0., 1.); diffuseColor.rgb *= 1.28;`.replace(/^/, `bool wood = vWood.x >= 0.; float fw = fwidth(diffuseColor.a); if (wood) { diffuseColor = vec4(texture2D(uBark, vMapUv).rgb * vWood, 1.);\n#ifdef USE_INSTANCING_COLOR\ndiffuseColor.rgb *= vColor.rgb;\n#endif\n} else { `) + ' }')
       .replace('#include <normal_fragment_begin>', `float faceDirection = 1.; vec3 normal = normalize(vNormal); ${high ? 'vec3 ln = texture2D(lN, vMapUv).xyz * 2. - 1.; normal = normalize(normal + vec3(ln.xy, ln.z * .3) * .55);' : ''} vec3 nonPerturbedNormal = normal;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 V = normalize(vViewPosition); vec3 L = normalize((viewMatrix * vec4(${light.sun.toArray().map(f).join(',')}, 0.)).xyz); float up = dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)) * .5 + .5;
           ${AMB('up', 'vAo * 1.05')}
-          float back = pow(clamp(dot(-V, L), 0., 1.), 3.) * .85 + .12 * clamp(-dot(normal, L), 0., 1.);                       // light through the leaf
+          float back = wood ? 0. : pow(clamp(dot(-V, L), 0., 1.), 3.) * .85 + .12 * clamp(-dot(normal, L), 0., 1.);                       // light through the leaf
           reflectedLight.directDiffuse *= .35 + .65 * vAo;
           reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.1, .45) * directLight.color * .30 * back * vAo; }`);
   };
@@ -101,12 +101,13 @@ export function tube(pts: V3[], r: number[], sides: number, vScale = 1.4): THREE
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
 
-/** For distant plants: put the trunk on the same card material (a plain brown patch of the leaf sheet), so a tree is one draw. */
+const PALM = new THREE.Color(1.51, 1.63, 1.92); // how much paler the palm scan is than the tree one
+/** For distant plants: put the trunk on the same card material (the leaf shader paints it with the real bark), so a tree is one draw. */
 export function oneDraw(p: Plant): THREE.BufferGeometry {
   if (!p.wood) return p.leaf;
-  const w = p.wood, n = w.attributes.position.count, uv = new Float32Array(n * 2), col = new Float32Array(n * 3).fill(0.55), [u, v] = uvOf(T.dry, 0.5, 0.03);
-  for (let i = 0; i < n; i++) { uv[i * 2] = u; uv[i * 2 + 1] = v; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', w.attributes.position); g.setAttribute('normal', w.attributes.normal); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aBend', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setIndex(w.index);
+  const w = p.wood, n = w.attributes.position.count, uv = w.attributes.uv as THREE.BufferAttribute, col = new Float32Array(n * 3), t = new THREE.Color(p.tint ?? 0xc8bca8); if (p.bark === 'palmbark') t.multiply(PALM);
+  for (let i = 0; i < n; i++) col.set([t.r, -Math.max(0.01, t.g), t.b], i * 3); // a negative green marks it as trunk for the leaf shader
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', w.attributes.position); g.setAttribute('normal', w.attributes.normal); g.setAttribute('uv', uv); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aBend', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setIndex(w.index);
   return mergeGeometries([g, p.leaf])!;
 }
 
