@@ -23,6 +23,7 @@ Best on a PC, smooth on your phone.
 ### Fixed
 - The game rebuilt its whole picture area on every frame, which cost phones dearly.
 - Changing the graphics or the light could run a nearly full graphics card out of memory.
+- Shop and house windows could be covered in speckles on some graphics cards.
 
 ## V10 (23 December 2026)
 

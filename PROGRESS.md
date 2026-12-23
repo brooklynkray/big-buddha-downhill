@@ -22,6 +22,7 @@ Living handover file. A new session should read this first, then `git log --onel
 - `adapt` in main.ts protects 60 frames a second: busy processor lowers `detail.ease` (distances), busy graphics chip lowers `sharp` (pixels), and a cut that does not help is undone.
 - `settle.ts` freezes everything still. Anything that moves must be added to the scene after `buildWorld`.
 - Measure with `tools/smooth.mjs phone|ipad|pc <level> <metres>` (real time ride, `SLOW=2` is about a recent phone, `GPU=nvidia`), `tools/calls.mjs`, `tools/profile.mjs`, `tools/ablate.mjs`, `tools/besttest.mjs <out>`.
+- `tools/live.mjs ultra <secs> <metres>` rides in a real window on the NVIDIA card and closes itself if the card or desktop is in trouble. Full Chromium Vulkan (`MODE=vkall`) cannot start the game there, so it and `play-ultra.sh` use OpenGL.
 - None of this has been timed on a real phone, only on pretend ones.
 
 ## Decisions made

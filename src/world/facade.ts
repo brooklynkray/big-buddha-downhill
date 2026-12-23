@@ -9,9 +9,9 @@ export function facadeMaterial(shop: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tP: { value: art.map.plaster }, tN: { value: art.nor.plaster }, tM: { value: art.map.metal } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aId; attribute vec2 uv2f; varying vec2 vF; varying float vId; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uv2f; vId = aId; vWp = (modelMatrix * vec4(position, 1.)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aId; attribute vec2 uv2f; varying vec2 vF; flat varying float vId; varying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF = uv2f; vId = aId; vWp = (modelMatrix * vec4(position, 1.)).xyz; vWn = normalize(mat3(modelMatrix) * normal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tP, tN, tM; varying vec2 vF; varying float vId; varying vec3 vWp; varying vec3 vWn; float gR; float gM; vec3 gE; vec2 gN; ${NOISE}
+      uniform sampler2D tP, tN, tM; varying vec2 vF; flat varying float vId; varying vec3 vWp; varying vec3 vWn; float gR; float gM; vec3 gE; vec2 gN; ${NOISE}
       float bx(vec2 p, vec2 c, vec2 h, float a){ vec2 d = abs(p - c) - h; return 1. - smoothstep(-a, a, max(d.x, d.y)); }
       vec3 goods(vec2 p, float id){ // shelves of mixed stock: boxes, tins and bottles in blocks of the same thing, with gaps
         float row = floor(p.y / .44), fy = fract(p.y / .44) * .44; if (fy < .035) return vec3(.60, .59, .56) * .8; float blk = floor(p.x / .52 + h21(vec2(row, id)) * 3.), r = h21(vec2(blk, row * 3.1) + id), r2 = h21(vec2(blk * 2.7, row + 5.) + id);
