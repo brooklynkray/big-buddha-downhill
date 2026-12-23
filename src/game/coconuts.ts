@@ -46,22 +46,21 @@ export class Coconuts {
 
   reset() {
     this.got = this.pts.map(() => false); this.collected = 0;
-    this.pts.forEach((_, i) => this.write(i));
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = 0;
   }
 
   private write(i: number) {
-    const p = this.pts[i], hidden = this.got[i];
+    const p = this.pts[i]; if (this.got[i]) return;
     const yaw = this.t * 2.2 + i * 0.7, bob = Math.sin(this.t * 3 + i) * 0.08;
-    this.m.compose(this.pos.set(p.x, p.y + bob, p.z), this.q.setFromAxisAngle(this.up, yaw), this.sc.setScalar(hidden ? 0 : 1));
-    this.mesh.setMatrixAt(i, this.m);
+    this.m.compose(this.pos.set(p.x, p.y + bob, p.z), this.q.setFromAxisAngle(this.up, yaw), this.sc.setScalar(1));
+    this.mesh.setMatrixAt(this.mesh.count++, this.m);
   }
 
   /** Spin the ones near the player and collect any it touches. Returns how many were collected this frame. */
   update(dt: number, bike: { pos: THREE.Vector3 } | null): number {
     this.t += dt;
     let n = 0;
-    const f = bike?.pos;
+    const f = bike?.pos; this.mesh.count = 0;
     for (let i = 0; i < this.pts.length; i++) {
       const p = this.pts[i];
       if (f && (Math.abs(p.x - f.x) > 160 || Math.abs(p.z - f.z) > 160)) continue;

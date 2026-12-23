@@ -65,7 +65,7 @@ let marbleMat: THREE.MeshStandardMaterial | null = null;
 function marbleSkin() {
   return marbleMat ??= paintMaterial([[0xeeebe3, 0.34], [0xf3f0e8, 0.30], [0xe6e3db, 0.42], [0xe9e5dc, 0.38]], { key: 'marble', grime: 0.10,
     fragment: `{ vec3 an = abs(normalize(cross(dFdx(vBind), dFdy(vBind)))); vec2 tuv = an.y > .7 ? vBind.xz : an.x > .6 ? vBind.zy : vBind.xy; tuv *= mi == 3 ? 1.1 : 1.6; vec2 id = floor(tuv + vec2(floor(mod(floor(tuv.y), 2.)) * .5, 0.)), f = abs(fract(tuv + vec2(floor(mod(floor(tuv.y), 2.)) * .5, 0.)) - .5); float w = fwidth(tuv.x) + fwidth(tuv.y), j = smoothstep(.5 - .03 - w, .5 - .012, max(f.x, f.y)) * clamp(1.2 - w * 2.2, 0., 1.);
-      float t = h21(id); pcol *= .93 + .10 * t; pcol = mix(pcol, vec3(.45, .44, .41), j * .55); gRough += j * .4 + (t - .5) * .12; float rain = vn(vec2(vBind.x * .9 + vBind.z * .9, vBind.y * .09)) * vn(vBind.xz * .3 + vBind.y * .05); pcol *= 1. - .28 * smoothstep(.25, .75, rain) * (1.25 - vMat.y); }` });
+      float t = h21(id); pcol *= .93 + .10 * t; pcol = mix(pcol, vec3(.45, .44, .41), j * (mi == 3 ? .5 : .28)); gRough += j * .4 + (t - .5) * .12; float rain = vn(vec2(vBind.x * .9 + vBind.z * .9, vBind.y * .09)) * vn(vBind.xz * .3 + vBind.y * .05); pcol *= 1. - .28 * smoothstep(.25, .75, rain) * (1.25 - vMat.y); }` });
 }
 
 /** The golden seated Buddha on its own platform beside the big one. */

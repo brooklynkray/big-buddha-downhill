@@ -33,7 +33,7 @@ export class Bike {
   drift = 0;                          // which way it is sliding: -1, 0 or 1
   driftT = 0; private driftOut = 0;
   trick: { kind: Trick; t: number; dur: number } | null = null;
-  private hopped = false; private hopCool = 0; private airTricks = 0;
+  private hopped = false; private hopCool = 0; private trickCool = 0; private airTricks = 0;
   events: BikeEvent[] = [];
   readonly fwd = new THREE.Vector3();
   readonly right = new THREE.Vector3();
@@ -67,7 +67,7 @@ export class Bike {
       c = { ...c, steer: 0, pedal: 0, brake: 0, tuck: false };
     }
 
-    this.hopCool -= dt;
+    this.hopCool -= dt; this.trickCool -= dt;
     const firing = !!c.boost && this.boost > 0 && this.crashed <= 0;
     this.boosting += ((firing ? 1 : 0) - this.boosting) * Math.min(1, dt * 7);
     if (firing) this.boost = Math.max(0, this.boost - dt * 0.32);
@@ -128,7 +128,7 @@ export class Bike {
     const hNew = ground.height(this.pos.x, this.pos.z);
 
     if (this.onGround && c.hop && this.hopCool <= 0 && this.crashed <= 0 && this.speed > 2) { // bunny hop
-      this.onGround = false; this.airTime = 0; this.hopped = true; this.hopCool = 0.35; this.airTricks = 0; this.drift = 0;
+      this.onGround = false; this.airTime = 0; this.hopped = true; this.hopCool = 0.35; this.trickCool = 0.1; this.airTricks = 0; this.drift = 0;
       this.vel.y = Math.max(vy, -20) + 4.4; this.pos.y += this.vel.y * dt; this.events.push({ kind: 'hop' });
     } else if (this.onGround) {
       // ballistic check: would we fly off this crest?
@@ -145,11 +145,11 @@ export class Bike {
       this.airTime += dt;
       this.vel.y -= G * dt;
       this.pos.y += this.vel.y * dt;
-      if (this.arcade && c.bump && !this.trick && this.hopCool <= 0 && this.crashed <= 0) {
+      if (this.arcade && c.bump && !this.trick && this.trickCool <= 0 && this.crashed <= 0) {
         const left = this.timeToLand(ground) * 0.94;
         if (left > 0.32) {
           const kind: Trick = left < 0.5 ? 'tweak' : c.brake > 0.3 && left > 0.75 ? 'flip' : Math.abs(c.steer) > 0.3 ? 'table' : 'superman';
-          this.trick = { kind, t: 0, dur: kind === 'flip' ? Math.min(left, 1.15) : Math.min(left, 0.95) }; this.hopCool = 0.15;
+          this.trick = { kind, t: 0, dur: kind === 'flip' ? Math.min(left, 1.15) : Math.min(left, 0.95) }; this.trickCool = 0.15;
         }
       }
       if (this.trick) { this.trick.t += dt; if (this.trick.t >= this.trick.dur) { this.events.push({ kind: 'trick', trick: this.trick.kind }); this.boost = Math.min(1, this.boost + TRICKS[this.trick.kind].pts / 1900); this.airTricks++; this.trick = null; } }

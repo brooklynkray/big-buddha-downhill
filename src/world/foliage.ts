@@ -139,20 +139,23 @@ function broadleaf(o: TreeOpt, lod: 0 | 1, s: number): Plant {
   const ends: THREE.Vector3[] = [];
   for (let i = 0; i < o.limbs; i++) { const a = i * 2.399 + rnd() * 0.5, rr = o.crownR * (0.45 + rnd() * 0.4) * o.spread, y = y0 + o.crownH * (0.15 + rnd() * 0.55), e = V(kx + Math.cos(a) * rr, y, kz + Math.sin(a) * rr); ends.push(e);
     if (!lod) { const st = rnd() * 0.5; wood.push(tube([[kx * (1 - st * 0.4), y0 * (1 - st * 0.3), kz * (1 - st * 0.4)], [kx + (e.x - kx) * 0.5, (y0 + e.y) / 2 - 0.1, kz + (e.z - kz) * 0.5], [e.x, e.y, e.z]], [o.trunk * 0.42, o.trunk * 0.28, 0.04], 5, 2.4)); } }
-  const ao = (p: THREE.Vector3) => { const d = Math.hypot((p.x - ctr.x) / o.crownR, (p.y - ctr.y) / (o.crownH * 0.62), (p.z - ctr.z) / o.crownR); return THREE.MathUtils.clamp(0.30 + 0.62 * d + (p.y - ctr.y) / o.crownH * 0.35, 0.22, 1.18); };
-  const n = lod ? Math.max(7, Math.round(o.cards * 0.26)) : o.cards, sz = o.size * (lod ? 1.75 : 1);
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.39996, v = (i + 0.5) / n, el = Math.asin(1 - v * 1.55 > -1 ? 1 - v * 1.55 : -1), rr = 0.62 + rnd() * 0.36, lump = 1 + 0.22 * Math.sin(a * 2.1 + s) + 0.12 * Math.sin(a * 5 + s);
-    const d = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)), p = V(kx + d.x * o.crownR * rr * lump, ctr.y + d.y * o.crownH * 0.52 * rr, kz + d.z * o.crownR * rr * lump);
-    // each bough faces roughly outwards, tilted at random so the crown is full from every side
-    const nrm = d.clone().add(V(rnd() - 0.5, rnd() * 0.5, rnd() - 0.5)).normalize(), right = V(0, 1, 0).cross(nrm).normalize(), up = nrm.clone().cross(right).normalize(), roll = (rnd() - 0.5) * 1.2, k = sz * (0.8 + rnd() * 0.45);
-    const R = right.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll)), U = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(right, -Math.sin(roll));
-    card(c, o.tiles[Math.floor(rnd() * o.tiles.length)], p, R.multiplyScalar(k), U.multiplyScalar(k), ctr, 0.5 + p.y / o.h * 0.7, ao);
+  // the crown is a handful of separate leafy domes, one on each limb end, with sky showing between them
+  const domes = [{ p: V(kx * 1.1, y0 + o.crownH * 0.50, kz), r: o.crownR * 0.56 }, ...ends.map((e, i) => ({ p: e.clone(), r: o.crownR * (0.36 + ((i * 7) % 5) * 0.045) }))], all = domes.reduce((t, d) => t + d.r * d.r, 0);
+  const lo = y0 - o.crownH * 0.1, total = lod ? Math.max(9, Math.round(o.cards * 0.3)) : o.cards, sz = o.size * (lod ? 1.45 : 0.86); let j = 0;
+  for (const dm of domes) {
+    const n = Math.max(1, Math.round(total * dm.r * dm.r / all)); if (lod && dm.r < o.crownR * 0.4 && j > total) break;
+    const ao = (p: THREE.Vector3) => { const d = p.clone().sub(dm.p).divideScalar(dm.r); return THREE.MathUtils.clamp(0.50 + 0.34 * d.y + 0.16 * d.length() + 0.30 * (p.y - lo) / o.crownH, 0.2, 1.2); }, heart = dm.p.clone().lerp(ctr, 0.25).setY(dm.p.y - dm.r * 0.5);
+    for (let i = 0; i < n; i++) {
+      const a = (j++) * 2.39996, v = (i + 0.5) / n, up1 = 1 - v * 1.28, el = Math.asin(Math.max(-0.4, up1)), rr = 0.7 + rnd() * 0.35, d = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)), p = V(dm.p.x + d.x * dm.r * rr, dm.p.y + d.y * dm.r * 0.72 * rr, dm.p.z + d.z * dm.r * rr);
+      const nrm = d.clone().add(V((rnd() - 0.5) * 1.1, rnd() * 0.5, (rnd() - 0.5) * 1.1)).normalize(), right = V(0, 1, 0).cross(nrm).normalize(), up = nrm.clone().cross(right).normalize(), roll = (rnd() - 0.5) * 1.6, k = sz * (0.75 + rnd() * 0.5);
+      const R = right.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll)), U = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(right, -Math.sin(roll));
+      card(c, o.tiles[Math.floor(rnd() * o.tiles.length)], p, R.multiplyScalar(k), U.multiplyScalar(k), heart, 0.5 + p.y / o.h * 0.7, ao);
+    }
   }
   return { wood: mergeGeometries(wood)!, leaf: cardGeo(c), bark: 'bark', tint: o.tint };
 }
-export const giantTree = (l: 0 | 1, s: number) => broadleaf({ h: 19 + (s % 3) * 2, crownR: 6.2, crownH: 6.5, trunk: 0.42, cards: 46, size: 4.2, tiles: [T.bough, T.bough, T.crown], limbs: 7, spread: 1.1, tint: 0xd8d0c0 }, l, s);
-export const midTree = (l: 0 | 1, s: number) => broadleaf({ h: 9.5 + (s % 3), crownR: 3.7, crownH: 6.6, trunk: 0.24, cards: 40, size: 2.7, tiles: [T.bough, T.crown, T.moneyTall, T.bough], limbs: 5, spread: 0.9, tint: 0xb0a090 }, l, s);
+export const giantTree = (l: 0 | 1, s: number) => broadleaf({ h: 19 + (s % 3) * 2, crownR: 6.2, crownH: 6.5, trunk: 0.42, cards: 62, size: 3.9, tiles: [T.bough, T.bough, T.crown], limbs: 7, spread: 1.25, tint: 0xd8d0c0 }, l, s);
+export const midTree = (l: 0 | 1, s: number) => broadleaf({ h: 9.5 + (s % 3), crownR: 3.7, crownH: 6.6, trunk: 0.24, cards: 46, size: 2.7, tiles: [T.bough, T.crown, T.moneyTall, T.bough], limbs: 5, spread: 0.9, tint: 0xb0a090 }, l, s);
 export const rubberTree = (l: 0 | 1, s: number) => broadleaf({ h: 11, crownR: 2.7, crownH: 5.2, trunk: 0.15, cards: 24, size: 2.5, tiles: [T.crown, T.bough, T.crown], limbs: 4, spread: 0.9, tint: 0xf2ece0 }, l, s);
 export const moneyTree = (l: 0 | 1, s: number) => broadleaf({ h: 5.4, crownR: 2.2, crownH: 4.2, trunk: 0.11, cards: 22, size: 2.1, tiles: [T.money, T.moneyTall], limbs: 4, spread: 0.8, tint: 0xa89a80 }, l, s);
 
@@ -172,4 +175,13 @@ export function lowPlant(tiles: Tile[], size: number, n: number, s: number, lean
     card(c, tiles[i % tiles.length], off.addScaledVector(U, 0.5).add(V(0, -0.04 * z, 0)), R, U, V(0, -size * 0.8, 0), 0, (p) => 0.42 + 0.7 * Math.min(1, p.y / (size * 0.8))); }
   c.bend = c.pos.filter((_, i) => i % 3 === 1).map((y) => Math.max(0, y) * 0.35 / Math.max(0.6, size));
   return { leaf: cardGeo(c) };
+}
+
+/** A tree seen from half a kilometre: a few crossed cards and a sliver of trunk. */
+export function speck(kind: 'tree' | 'palm' | 'banana' | 'bamboo', h: number, r: number, s: number): THREE.BufferGeometry {
+  reseed(s); const c = cards(), low = kind === 'banana' ? 0.8 : kind === 'bamboo' ? h * 0.15 : h - r * 1.25, mid = V(0, (low + h) / 2, 0), ao = (p: THREE.Vector3) => 0.42 + 0.7 * THREE.MathUtils.clamp((p.y - low) / (h - low), 0, 1);
+  if (kind === 'palm' || kind === 'banana') { const n = kind === 'palm' ? 7 : 5; for (let i = 0; i < n; i++) longLeaf(c, kind === 'palm' ? T.palm : T.banana, V(0, kind === 'palm' ? h : 2, 0), i * 2.399, 0.5 - (i / n) * 0.5, r, kind === 'palm' ? 2 : 0.9, 0.9, 1, 0.2, 0.95); }
+  else { for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + s; card(c, i % 2 ? T.crown : T.bough, mid.clone().add(V((rnd() - 0.5) * r * 0.5, (rnd() - 0.5) * r * 0.2, (rnd() - 0.5) * r * 0.5)), V(Math.cos(a) * r * 2.1, 0, Math.sin(a) * r * 2.1), V(0, (h - low) * 1.25, 0), V(0, low, 0), 0, ao); } card(c, T.crown, V(0, h - r * 0.45, 0), V(r * 1.8, 0, 0), V(0, 0.4 * r, r * 1.8), V(0, low, 0), 0, ao); }
+  const leaf = cardGeo(c), top = kind === 'palm' ? h : low + r * 0.5; if (kind === 'banana' || kind === 'bamboo') return leaf;
+  return oneDraw({ leaf, wood: tube([[0, -0.5, 0], [0, top, 0]], [0.28, 0.16], 3) });
 }

@@ -7,7 +7,10 @@ import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadMaterial } from './
 import { buildSky, buildLights, aimSun, light, TIME } from './sky';
 import { art } from './art';
 import { upgradeMaterials } from './materials';
-import { updateLodSets } from './lodset';
+import { LodSet, updateLodSets } from './lodset';
+import { bundle, updateFar } from './bundle';
+import { dogGeometry } from '../models/animals';
+import { coatMaterial } from '../models/sculpt';
 import { LanduseMap, LU, roadWidth } from './landuse';
 import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
@@ -116,12 +119,19 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   const water = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), seaMaterial());
   water.rotation.x = -Math.PI / 2; water.position.y = 0.4;
   scene.add(water);
+  for (const g of [bld.group, places.group, lms.group, props.group]) bundle(g);
+  // soi dogs, minding their own business well clear of the road
+  const coats: [number, number][] = [[0xb07a45, 0xe8d8bc], [0x2b2320, 0x8a6a4a], [0xd8c8a8, 0xf4eee2]]; coats.forEach((c, k) => {
+    const at: THREE.Matrix4[] = []; for (let i = 0; i < 9; i++) { const s = [90, 1420, 2650, 3300, 4400, 4720, 5010, 5290, 5560][i] + k * 37, side = (i + k) % 2 ? 1 : -1, p = route.pointAt(s).addScaledVector(route.rightAt(s), side * (route.width / 2 + 2.6 + ((i * 7 + k) % 4) * 0.5)), y = groundHeight(data, p.x, p.z); if (Number.isNaN(y) || bld.info.some((b) => Math.hypot(b.poly[0][0] - p.x, b.poly[0][1] - p.z) < 4)) continue; at.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, y, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1 + k), new THREE.Vector3(1, 1, 1))); }
+    scene.add(new LodSet(dogGeometry(...c), null, coatMaterial({ key: 'dog', grime: 0.4 }), at, 40, 130).group);
+  });
+  const bNear = scene.getObjectByName('buddha-near'), bFar = scene.getObjectByName('buddha-far');
   upgradeMaterials(scene);
 
   return {
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
-    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); },
+    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); updateFar(camera.position); if (bNear && bFar && bbl) { const close = Math.hypot(camera.position.x - bbl.x, camera.position.z - bbl.z) < (opts.high ? 330 : 120); bNear.visible = close; bFar.visible = !close; } },
   };
 }
 

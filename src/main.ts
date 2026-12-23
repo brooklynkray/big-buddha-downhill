@@ -393,7 +393,7 @@ function stepRace(dt: number, c: Controls) {
         if (phase === 'countdown') return { ...c, pedal: 0, steer: 0, bump: false };
         if (r.finished !== undefined) return { ...NONE, brake: 0.6 };
         // riding forward pedals while slow and tucks by itself once fast, so nobody has to hold two keys
-        if (c.bump && r.bike.onGround && !near(r)) c = { ...c, hop: true, bump: false };
+        if (c.bump && !player.ai && r.bike.onGround && !near(r)) c = { ...c, hop: true, bump: false };
         if (c.pedal > 0.5 && c.brake === 0 && r.bike.speed > 8.5) return { ...c, tuck: true };
         return c;
       }
@@ -473,7 +473,7 @@ function frame(now: number) {
   if (riding && phase !== 'countdown') traffic.update(dt, player.bike.s, riders.map((r) => r.bike), player.bike);
   crowd.update(freeze ? 0 : dt, phase === 'menu' || fly.enabled ? camera.position : player.bike.pos, riders.map((r) => r.bike));
   const got = coconuts.update(freeze ? 0 : dt, phase === 'race' && player.finished === undefined ? player.bike : null);
-  if (got) { audio?.sfx.coconut(coconuts.collected); hud.bumpCoconuts(); player.bike.boost = Math.min(1, player.bike.boost + 0.035 * got); fx.sparkle(new THREE.Vector3(player.bike.pos.x, player.bike.pos.y + 1, player.bike.pos.z), [0.7, 2.2, 0.3], 10); }
+  if (got) { audio?.sfx.coconut(coconuts.collected); hud.bumpCoconuts(); player.bike.boost = Math.min(1, player.bike.boost + 0.035 * got); fx.sparkle(new THREE.Vector3(player.bike.pos.x, player.bike.pos.y + 1, player.bike.pos.z), [0.5, 1.5, 0.25], 6); }
   if (phase === 'race' && player.finished !== undefined) {
     phase = 'finished'; clock = 0; hud.show('FINISH!', fmtTime(player.finished));
     setTimeout(() => { if (phase === 'finished') { hud.show(''); resultsScreen(); } }, 2200);
@@ -496,7 +496,7 @@ function frame(now: number) {
     const u = THREE.MathUtils.smootherstep(introT / INTRO, 0, 1); camera.position.copy(introCam.p.getPoint(u)); const g = groundHeight(data, camera.position.x, camera.position.z) + 1.2; if (camera.position.y < g) camera.position.y = g; camera.lookAt(introCam.l.getPoint(u)); camera.fov = 48 + u * 12; camera.updateProjectionMatrix();
   } else if (fly.enabled) fly.update(dt);
   else chase.update(dt, player.bike, (x, z) => groundHeight(data, x, z));
-  hitFx *= Math.exp(-dt * 4); if (phase !== 'menu') post.fade = 0; post.hit = hitFx + player.bike.boosting * 0.25 * Number(phase === 'race'); post.speed = phase === 'race' || phase === 'finished' ? THREE.MathUtils.clamp((player.bike.speed - 13) / 20, 0, 0.8) + player.bike.boosting * 0.45 : 0; adapt(dt);
+  hitFx *= Math.exp(-dt * 4); if (phase !== 'menu') post.fade = 0; post.hit = hitFx + player.bike.boosting * 0.1 * Number(phase === 'race'); post.speed = phase === 'race' || phase === 'finished' ? THREE.MathUtils.clamp((player.bike.speed - 13) / 20, 0, 0.8) + player.bike.boosting * 0.22 : 0; adapt(dt);
   world.update(dt, camera, fly.enabled || phase === 'menu' ? camera.position : player.bike.pos);
 
   showTouchPad(phase === 'countdown' || phase === 'race' || (phase === 'finished' && !overlay.open));
@@ -520,7 +520,7 @@ Object.assign(window, { __scene: scene, __renderInfo: () => post.info });
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
-    player: player.bike, style, route, riders, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
+    player: player.bike, style, route, scene, riders, traffic, coconuts, crowd, kickers: world.kickers, ground: player.ground, buildings: world.buildings,
     phase: () => phase,
     step: (sec: number, ctl: Partial<Controls> = {}) => {
       const base = { ...NONE, ...ctl };

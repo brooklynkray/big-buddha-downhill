@@ -8,14 +8,14 @@ import { fbm } from './noise';
 import * as F from './foliage';
 
 type Kind = 'giant' | 'mid' | 'palm' | 'banana' | 'rubber' | 'money' | 'bamboo' | 'nettle' | 'fern' | 'broad' | 'flower' | 'grass' | 'tallgrass' | 'weed';
-interface Species { full: F.Plant[]; far?: THREE.BufferGeometry[]; reach: number; shadow: boolean }
+interface Species { full: F.Plant[]; far?: THREE.BufferGeometry[]; speck?: THREE.BufferGeometry[]; reach: number; shadow: boolean }
 interface Tile { x: number; z: number; r: number; from: number; to: number; yMid: number }
 const TILE = 48;
 
 class Field {
   private raw: { m: Float32Array; c: [number, number, number]; x: number; y: number; z: number }[] = [];
   private mats = new Float32Array(0); private cols = new Float32Array(0); private tiles: Tile[] = [];
-  private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh;
+  private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh; private dots?: THREE.InstancedMesh;
   constructor(private sp: Species, private v: number) {}
   add(m: THREE.Matrix4, c: [number, number, number]) { const e = m.elements; this.raw.push({ m: new Float32Array(e), c, x: e[12], y: e[13], z: e[14] }); }
   get count() { return this.raw.length || this.mats.length / 16; }
@@ -30,19 +30,21 @@ class Field {
     const p = this.sp.full[this.v], make = (g: THREE.BufferGeometry, m: THREE.Material, cap: number, sh: boolean) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, cap)); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; im.count = 0; group.add(im); return im; };
     this.near.push(make(p.leaf, leaf, most, this.sp.shadow)); if (p.wood) this.near.push(make(p.wood, F.barkMaterial(p.bark!, p.tint), most, this.sp.shadow));
     if (this.sp.far) { this.far = make(this.sp.far[this.v], leaf, n, false); this.far.receiveShadow = false; }
+    if (this.sp.speck) { this.dots = make(this.sp.speck[this.v], leaf, n, false); this.dots.receiveShadow = false; }
   }
   update(cam: THREE.Vector3, fr: THREE.Frustum, scale: number, farLimit: number) {
-    let a = 0, b = 0; const s = new THREE.Sphere(), reach = this.sp.reach * scale;
+    let a = 0, b = 0, e = 0; const s = new THREE.Sphere(), reach = this.sp.reach * scale;
     for (const t of this.tiles) {
       const d = Math.hypot(t.x - cam.x, t.z - cam.z); s.center.set(t.x, t.yMid, t.z); s.radius = t.r;
       if (d < reach) { // kept all round (not just in view), because trees behind still throw shadows forward
         if (d > 85 && !fr.intersectsSphere(s)) continue;
         const cap = this.near[0].instanceMatrix.count, to = Math.min(t.to, t.from + cap - a); if (to <= t.from) continue;
         for (const m of this.near) { m.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), a * 16); m.instanceColor!.array.set(this.cols.subarray(t.from * 3, to * 3), a * 3); } a += to - t.from;
-      } else if (this.far && d < farLimit && fr.intersectsSphere(s)) { this.far.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), b * 16); this.far.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), b * 3); b += t.to - t.from; }
+      } else if (this.dots && d > reach + 150 * scale) { if (d < farLimit && fr.intersectsSphere(s)) { this.dots.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), e * 16); this.dots.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), e * 3); e += t.to - t.from; } }
+      else if (this.far && d < farLimit && fr.intersectsSphere(s)) { this.far.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), b * 16); this.far.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), b * 3); b += t.to - t.from; }
     }
     const put = (m: THREE.InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; for (const at of [m.instanceMatrix, m.instanceColor!]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; } };
-    for (const m of this.near) put(m, a); if (this.far) put(this.far, b);
+    for (const m of this.near) put(m, a); if (this.far) put(this.far, b); if (this.dots) put(this.dots, e);
   }
 }
 
@@ -50,10 +52,10 @@ export interface Vegetation { group: THREE.Group; count: number; update(cam: THR
 
 export function buildVegetation(lu: LanduseMap, route: Route, height: (x: number, z: number) => number, roadY: (x: number, z: number) => number, opts: { density: number; high: boolean; keepClear?: (x: number, z: number) => boolean }): Vegetation {
   const group = new THREE.Group(), leaf = F.leafMaterial(opts.high), T = F.T;
-  const two = (f: (l: 0 | 1, s: number) => F.Plant, reach: number): Species => ({ full: [f(0, 11), f(0, 29)], far: [F.oneDraw(f(1, 11)), F.oneDraw(f(1, 29))], reach, shadow: true });
+  const two = (f: (l: 0 | 1, s: number) => F.Plant, reach: number, sp: [Parameters<typeof F.speck>[0], number, number]): Species => ({ speck: [F.speck(...sp, 11), F.speck(...sp, 29)], full: [f(0, 11), f(0, 29)], far: [F.oneDraw(f(1, 11)), F.oneDraw(f(1, 29))], reach, shadow: true });
   const low = (tiles: Parameters<typeof F.lowPlant>[0], size: number, n: number, reach: number, lean = 0.25, shadow = false): Species => ({ full: [F.lowPlant(tiles, size, n, 5, lean), F.lowPlant(tiles, size, n, 8, lean)], reach, shadow });
   const species: Record<Kind, Species> = {
-    giant: two(F.giantTree, 105), mid: two(F.midTree, 95), palm: two(F.coconutPalm, 110), banana: two(F.bananaPlant, 70), rubber: two(F.rubberTree, 80), money: two(F.moneyTree, 75), bamboo: two(F.bamboo, 80),
+    giant: two(F.giantTree, 105, ['tree', 22, 6.4]), mid: two(F.midTree, 95, ['tree', 11.5, 3.9]), palm: two(F.coconutPalm, 110, ['palm', 10, 4.6]), banana: two(F.bananaPlant, 70, ['banana', 4, 2.5]), rubber: two(F.rubberTree, 80, ['tree', 11.5, 2.9]), money: two(F.moneyTree, 75, ['tree', 6, 2.4]), bamboo: two(F.bamboo, 80, ['bamboo', 10, 2.6]),
     nettle: low([T.nettle, T.moneyTall, T.nettle], 1.9, 5, 95, 0.3, true), fern: low([T.fern], 1.35, 5, 60, 0.55), broad: low([T.anthurium, T.calathea], 1.3, 5, 60, 0.45), flower: low([T.flower], 1.2, 4, 60, 0.2), grass: low([T.grass], 0.75, 3, 55, 0.2), tallgrass: low([T.tallGrass], 1.15, 3, 65, 0.2), weed: low([T.weed, T.fern], 0.7, 3, 45, 0.5),
   };
   const fields = Object.fromEntries((Object.keys(species) as Kind[]).map((k) => [k, [new Field(species[k], 0), new Field(species[k], 1)]])) as Record<Kind, [Field, Field]>;
