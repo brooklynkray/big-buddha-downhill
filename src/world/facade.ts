@@ -13,9 +13,10 @@ export function facadeMaterial(shop: boolean): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tP, tN, tM; varying vec2 vF; varying float vId; varying vec3 vWp; varying vec3 vWn; float gR; float gM; vec3 gE; vec2 gN; ${NOISE}
       float bx(vec2 p, vec2 c, vec2 h, float a){ vec2 d = abs(p - c) - h; return 1. - smoothstep(-a, a, max(d.x, d.y)); }
-      vec3 goods(vec2 p, float id){ // stacked shelves of stock
-        vec2 g = vec2(p.x / .34, p.y / .42), c = floor(g), f = fract(g); float shelf = step(f.y, .10); vec2 k = vec2(floor(f.x * 3.), c.y * 7. + c.x * 13.); float h = .45 + .45 * h21(k + id); vec3 col = .5 + .5 * cos(6.2831 * (h21(k * 1.7 + id * 3.) + vec3(0., .33, .60))); col = mix(vec3(.75, .72, .66), col * col, .72);
-        float gap = smoothstep(.04, .10, abs(fract(f.x * 3.) - .5) * -1. + .5); return shelf > .5 ? vec3(.55, .54, .52) : (f.y - .1 < h * .9 ? col * gap * (.7 + .3 * f.y) : vec3(.07, .06, .055)); }
+      vec3 goods(vec2 p, float id){ // shelves of mixed stock: boxes, tins and bottles in blocks of the same thing, with gaps
+        float row = floor(p.y / .44), fy = fract(p.y / .44) * .44; if (fy < .035) return vec3(.60, .59, .56) * .8; float blk = floor(p.x / .52 + h21(vec2(row, id)) * 3.), r = h21(vec2(blk, row * 3.1) + id), r2 = h21(vec2(blk * 2.7, row + 5.) + id);
+        float w = mix(.075, .24, r * r), cx = fract(p.x / w) - .5, bottle = step(.55, r2), hh = mix(.16, .36, r2); float top = (fy - .035) / hh; if (top > 1. || r > .93) return vec3(.10, .09, .08);
+        float half_ = bottle > .5 ? mix(.42, .16, smoothstep(.55, .8, top)) : .46; if (abs(cx) > half_) return vec3(.09, .08, .07); vec3 c = .5 + .5 * cos(6.2831 * (r * 3.7 + id + vec3(0., .33, .62))); c = mix(c, vec3(.80, .74, .62), .45); float lab = step(.22, top) * step(top, .5); c = mix(c, vec3(.88, .85, .78), lab * .7); return c * c * (1. - .9 * cx * cx * (1. + bottle)); }
       vec3 room(vec2 p, vec3 d, float id, float deep, float lit){ // p: metres from the bay's bottom left corner, d: view ray in wall space
         vec3 o = vec3(p, 0.), i = 1. / d, sz = vec3(4., 3.1, deep), t = max((-o) * i, (sz - o) * i); t.z = (sz.z - o.z) * i.z; float q = min(t.x, min(t.y, t.z)); vec3 h = o + d * q; vec3 c;
         float kind = fract(id * 7.31); if (q == t.z) c = kind < .7 ? goods(h.xy + id, id) : mix(vec3(.62, .55, .44), vec3(.35, .2, .12), bx(h.xy, vec2(2., 1.5), vec2(.9, .55), .02)); else if (q == t.x) c = kind < .55 ? goods(h.zy + id, id + 2.) : vec3(.66, .62, .54) * (.8 + .2 * h.y / 3.);

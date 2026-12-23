@@ -9,6 +9,7 @@ import { LodSet } from './lodset';
 import { buildBigBuddha, buildGoldenBuddha } from '../models/buddha';
 import { tukTukGeometry, carGeometry, atvGeometry, pickupGeometry, VEHICLE_MAT } from '../models/vehicles';
 import { elephantGeometry, tigerGeometry, rabbitGeometry, ANIMAL_MAT } from '../models/animals';
+import { marketStall, type Wares } from './market';
 import { sign, metalRoof, thatch, concrete, chequer, wall } from './textures';
 
 export const BUDDHA_PLATFORM = 375; // m; estimate: a flight of steps above the 369 m car park (DSM includes the statue itself)
@@ -160,17 +161,11 @@ export function buildLandmarks(d: GameData, route: Route) {
   }
   // rows of green-roofed souvenir stalls lining the access road (aerial photo)
   {
-    const stallRoof = lam({ map: metalRoof('#2f8f55'), side: THREE.DoubleSide });
-    const stallBody = lam({ color: 0xd9d2c0 });
-    const goods = [0xd32f2f, 0xffb300, 0x1e88e5, 0x8e24aa, 0x43a047];
+    const kinds: Wares[] = ['clothes', 'fruit', 'gifts', 'food', 'clothes', 'gifts', 'fruit'];
     for (let s = 34; s < 120; s += 5.5) {
       const p = roadside(s, -1, 4.5);
-      const st = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 3.5), stallBody); b.position.y = 1.2; st.add(b);
-      const g2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 0.4), lam({ color: goods[Math.floor(s) % goods.length] })); g2.position.set(0, 1.1, 1.8); st.add(g2);
-      const r = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.12, 5.2), stallRoof); r.position.set(0, 2.75, 0.6); r.rotation.x = -0.12; st.add(r);
+      const k = Math.round((s - 34) / 5.5), st = marketStall(s, kinds[k % kinds.length], [0x4f9a68, 0x3f8a5c, 0x5aa574][k % 3]);
       st.position.copy(p); st.rotation.y = faceRoad(s, -1);
-      st.traverse((o) => { o.castShadow = true; });
       group.add(st);
     }
   }
@@ -244,7 +239,10 @@ export function buildLandmarks(d: GameData, route: Route) {
       }
       case 'elephant': {
         const g = new THREE.Group();
-        const pos = lm.offset < 40 ? site : roadside(s, side, 18);
+        let pos = lm.offset < 40 ? site.clone() : roadside(s, side, 18);
+        // nobody stands in the road, least of all an elephant: move the camp back until its front fence is clear of the tarmac
+        const clear = (p: THREE.Vector3) => { let m = 1e9; for (const x of [-10, -5, 0, 5, 10]) for (const z of [-5, 1, 7]) { const c = Math.cos(yawRoad), n = Math.sin(yawRoad); m = Math.min(m, route.project(new THREE.Vector3(p.x + x * c + z * n, 0, p.z - x * n + z * c)).dist); } return m; };
+        for (let o = 12; clear(pos) < route.width / 2 + 2 && o < 40; o += 2) pos = roadside(s, side, o);
         const s1 = sala(6, 5, 3, thatchM); s1.position.set(-6, 0, -3); g.add(s1);
         const s2 = sala(4, 4, 2.6, thatchM); s2.position.set(5, 0, -5); g.add(s2);
         // tall mounting platform

@@ -10,12 +10,12 @@ import * as F from './foliage';
 type Kind = 'giant' | 'mid' | 'palm' | 'banana' | 'rubber' | 'money' | 'bamboo' | 'nettle' | 'fern' | 'broad' | 'flower' | 'grass' | 'tallgrass' | 'weed';
 interface Species { full: F.Plant[]; far?: THREE.BufferGeometry[]; speck?: THREE.BufferGeometry[]; reach: number; shadow: boolean }
 interface Tile { x: number; z: number; r: number; from: number; to: number; yMid: number }
-const TILE = 48;
+const TILE = 48, SHADE = 98;
 
 class Field {
   private raw: { m: Float32Array; c: [number, number, number]; x: number; y: number; z: number }[] = [];
   private mats = new Float32Array(0); private cols = new Float32Array(0); private tiles: Tile[] = [];
-  private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh; private dots?: THREE.InstancedMesh;
+  private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh; private dots?: THREE.InstancedMesh; private shade?: THREE.InstancedMesh; private shadeN = 0;
   constructor(private sp: Species, private v: number) {}
   add(m: THREE.Matrix4, c: [number, number, number]) { const e = m.elements; this.raw.push({ m: new Float32Array(e), c, x: e[12], y: e[13], z: e[14] }); }
   get count() { return this.raw.length || this.mats.length / 16; }
@@ -28,8 +28,11 @@ class Field {
     this.raw = [];
     let most = 0; for (const t of this.tiles) { let c = 0; for (const u of this.tiles) if (Math.hypot(u.x - t.x, u.z - t.z) < this.sp.reach + TILE) c += u.to - u.from; most = Math.max(most, c); }
     const p = this.sp.full[this.v], make = (g: THREE.BufferGeometry, m: THREE.Material, cap: number, sh: boolean) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, cap)); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; im.count = 0; group.add(im); return im; };
-    this.near.push(make(p.leaf, leaf, most, this.sp.shadow)); if (p.wood) this.near.push(make(p.wood, F.barkMaterial(p.bark!, p.tint), most, this.sp.shadow));
+    this.near.push(make(p.leaf, leaf, most, false)); if (p.wood) this.near.push(make(p.wood, F.barkMaterial(p.bark!, p.tint), most, false));
     if (this.sp.far) { this.far = make(this.sp.far[this.v], leaf, n, false); this.far.receiveShadow = false; }
+    if (this.sp.far && this.sp.shadow) { // a simple copy of the tree that is only ever seen by the sun
+      const sh = this.shade = make(this.sp.far[this.v], leaf, most, true); sh.onBeforeShadow = () => { sh.count = this.shadeN; }; sh.onAfterShadow = () => { sh.count = 0; };
+    }
     if (this.sp.speck) { this.dots = make(this.sp.speck[this.v], leaf, n, false); this.dots.receiveShadow = false; }
   }
   update(cam: THREE.Vector3, fr: THREE.Frustum, scale: number, farLimit: number) {
@@ -43,6 +46,7 @@ class Field {
       } else if (this.dots && d > reach + 150 * scale) { if (d < farLimit && fr.intersectsSphere(s)) { this.dots.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), e * 16); this.dots.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), e * 3); e += t.to - t.from; } }
       else if (this.far && d < farLimit && fr.intersectsSphere(s)) { this.far.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), b * 16); this.far.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), b * 3); b += t.to - t.from; }
     }
+    if (this.shade) { let k = 0; const cap = this.shade.instanceMatrix.count; for (const t of this.tiles) if (Math.hypot(t.x - cam.x, t.z - cam.z) < SHADE) { const to = Math.min(t.to, t.from + cap - k); if (to <= t.from) continue; this.shade.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), k * 16); k += to - t.from; } this.shadeN = k; this.shade.visible = k > 0; const at = this.shade.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, k * 16); at.needsUpdate = true; }
     const put = (m: THREE.InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; for (const at of [m.instanceMatrix, m.instanceColor!]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; } };
     for (const m of this.near) put(m, a); if (this.far) put(this.far, b); if (this.dots) put(this.dots, e);
   }
@@ -56,7 +60,7 @@ export function buildVegetation(lu: LanduseMap, route: Route, height: (x: number
   const low = (tiles: Parameters<typeof F.lowPlant>[0], size: number, n: number, reach: number, lean = 0.25, shadow = false): Species => ({ full: [F.lowPlant(tiles, size, n, 5, lean), F.lowPlant(tiles, size, n, 8, lean)], reach, shadow });
   const species: Record<Kind, Species> = {
     giant: two(F.giantTree, 105, ['tree', 22, 6.4]), mid: two(F.midTree, 95, ['tree', 11.5, 3.9]), palm: two(F.coconutPalm, 110, ['palm', 10, 4.6]), banana: two(F.bananaPlant, 70, ['banana', 4, 2.5]), rubber: two(F.rubberTree, 80, ['tree', 11.5, 2.9]), money: two(F.moneyTree, 75, ['tree', 6, 2.4]), bamboo: two(F.bamboo, 80, ['bamboo', 10, 2.6]),
-    nettle: low([T.nettle, T.moneyTall, T.nettle], 1.9, 5, 95, 0.3, true), fern: low([T.fern], 1.35, 5, 60, 0.55), broad: low([T.anthurium, T.calathea], 1.3, 5, 60, 0.45), flower: low([T.flower], 1.2, 4, 60, 0.2), grass: low([T.grass], 0.75, 3, 55, 0.2), tallgrass: low([T.tallGrass], 1.15, 3, 65, 0.2), weed: low([T.weed, T.fern], 0.7, 3, 45, 0.5),
+    nettle: low([T.nettle, T.moneyTall, T.nettle], 1.9, 5, 95, 0.3), fern: low([T.fern], 1.35, 5, 60, 0.55), broad: low([T.anthurium, T.calathea], 1.3, 5, 60, 0.45), flower: low([T.flower], 1.2, 4, 60, 0.2), grass: low([T.grass], 0.75, 3, 55, 0.2), tallgrass: low([T.tallGrass], 1.15, 3, 65, 0.2), weed: low([T.weed, T.fern], 0.7, 3, 45, 0.5),
   };
   const fields = Object.fromEntries((Object.keys(species) as Kind[]).map((k) => [k, [new Field(species[k], 0), new Field(species[k], 1)]])) as Record<Kind, [Field, Field]>;
   let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

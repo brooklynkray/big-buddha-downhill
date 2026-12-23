@@ -4,6 +4,29 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V9 (23 December 2026)
+
+The big one: the whole game has been rebuilt to look and ride like a proper racing game.
+
+### Added
+- **A new look.** Photographed ground, bark, leaves and skies, real sunlight and haze, sun shafts, film colour and speed blur. The riders, bikes, people, elephants, cars and the Big Buddha have all been sculpted again from scratch, and Chalong has proper shophouses with stocked shops you can see into, balconies, washing and water tanks.
+- **Three times of day:** golden hour, midday sun and sunset. Choose **Light** in the menu.
+- **Boost.** Slides, tricks, close shaves and coconuts fill the orange ring round your speed. Shift or E, a bumper, or the BOOST button burns it.
+- **Slides and tricks.** Brake and steer to slide a bend. Jump with Space, then press it again in the air for a superman, a tabletop or a backflip. It all counts towards a style score, with a multiplier for chaining moves.
+- **Six riders** to choose from, with your nickname on the back of the jersey.
+- A fly-down intro past the Big Buddha (press anything to skip), place names in Thai and English, soi dogs, and sounds for boost, slides, tricks and close shaves.
+
+### Changed
+- New race display, menus and results screen, and new touch buttons for boost and jump.
+- Shift is now boost. Tuck on its own has moved to C.
+- The game trades a little sharpness for smoothness by itself when a device is struggling, and drops to Low detail if a device runs out of graphics memory.
+- The first load is bigger, about 10 MB.
+- Boost can make a good ride quicker than before, so older leaderboard times are now easier to beat.
+
+### Fixed
+- Two elephants no longer stand in the road near the ATV place in Chalong.
+- On phones, the first tap on the menu could miss because the sound reminder vanished and everything moved up.
+
 ## V8 (19 December 2026)
 
 ### Added

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
 import { loadArt, type TimeOfDay } from './world/art';
-import { chooseLight, LIGHTS } from './world/sky';
+import { chooseLight, LIGHTS, TOUCH } from './world/sky';
 import { upgradeMaterials } from './world/materials';
 import { Post } from './core/post';
 import { loadSculpt } from './models/sculpt';
@@ -53,7 +53,13 @@ const saveSettings = () => {
 };
 // sharpness follows the frame rate: a slow phone quietly draws fewer pixels instead of stuttering
 let sharp = 1;
-function applyQuality() { renderer.setPixelRatio((settings.quality === 'high' ? Math.min(devicePixelRatio, 1.75) : Math.min(devicePixelRatio, 1) * 0.85) * sharp); }
+function applyQuality() { renderer.setPixelRatio((settings.quality === 'high' ? Math.min(devicePixelRatio, TOUCH ? 1.3 : 1.6) : Math.min(devicePixelRatio, 1) * 0.85) * sharp); }
+
+// if a device runs out of graphics memory the picture would just go white: come back in Low detail and say so
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); const again = sessionStorage.getItem('bbd-lost') === '1'; sessionStorage.setItem('bbd-lost', '1'); if (!again) { localStorage.setItem('bbd-quality', 'low'); setTimeout(() => location.reload(), 400); return; }
+  const l = document.getElementById('load')!; l.classList.remove('done'); document.getElementById('load-tip')!.textContent = 'This device ran out of graphics memory. Close some other tabs or apps, then reload.';
+});
 
 // ---- riders to choose from
 const KITS: { name: string; hair: boolean; c: RiderColours }[] = [
@@ -71,7 +77,7 @@ const [data] = await Promise.all([loadGameData(), loadArt(settings.time, (f) => 
 progress(0.78); await breathe();
 const world = buildWorld(data, renderer, { high: settings.quality === 'high' });
 progress(0.92); await breathe();
-const post = new Post(renderer, settings.quality === 'high' ? 4 : 0);
+const post = new Post(renderer, settings.quality === 'high' ? (TOUCH ? 2 : 4) : 0);
 const { scene, route } = world;
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
 applyQuality();
@@ -119,6 +125,8 @@ overlay.hide();
 
 // ---- audio: starts on the first key press or click (browser autoplay rules)
 let audio: { ctx: AudioContext; music: Music; sfx: Sfx } | null = null;
+/** Fade the hint but keep its space, so the menu never moves under a thumb. */
+const hideHint = () => { const h = document.getElementById('sound-hint'); if (h) h.style.visibility = 'hidden'; };
 function startAudio() {
   if (audio) { if (audio.ctx.state === 'suspended') void audio.ctx.resume(); return; }
   if (params.has('shot')) return;
@@ -131,8 +139,8 @@ function startAudio() {
   audio = { ctx, music: new Music(ctx, master), sfx: new Sfx(ctx, master) };
   audio.music.setVolume(settings.music ? 0.55 : 0);
   audio.music.play(settings.track);
-  document.getElementById('sound-hint')?.remove();
-  ctx.onstatechange = () => { if (ctx.state === 'running') document.getElementById('sound-hint')?.remove(); };
+  hideHint();
+  ctx.onstatechange = () => { if (ctx.state === 'running') hideHint(); };
   // level meter for headless checks
   const an = ctx.createAnalyser(); an.fftSize = 2048;
   const spk = ctx.createBiquadFilter(); spk.type = 'highpass'; spk.frequency.value = 180; master.connect(spk); spk.connect(an); // roughly what laptop speakers can play
@@ -265,6 +273,7 @@ const boardMode = (): BoardMode => (settings.rivals ? 'race' : 'solo');
 const BOARD_ERR: Record<string, string> = { name: 'That name is not allowed. Try another.', busy: 'Too many times sent. Wait a moment.', time: 'This time could not be checked.', splits: 'This ride could not be checked.' };
 
 function resultsScreen() {
+  hud.setVisible(false);
   const best = getBest();
   const isBest = !best || raceTime < best;
   if (isBest) localStorage.setItem(bestKey(), String(raceTime));
@@ -424,7 +433,7 @@ let shotN = 0, shotT = 0;
 function menuCamera(dt: number) {
   shotT += dt; menuT += dt; kitShow -= dt; const LEN = 9; if (shotT > LEN) { shotT = 0; shotN++; } const u = shotT / LEN;
   post.fade = kitShow > 0 ? 0 : Math.max(0, 1 - shotT * 1.6, (shotT - LEN + 0.5) * 2) * (menuT < 1 ? 0 : 1); let fov = 50;
-  if (kitShow > 0) { const s = 40, p = route.pointAt(s), t = route.tangentAt(s), y = groundHeight(data, p.x, p.z), a = Math.atan2(t.x, t.z) + 0.9 + Math.sin(menuT * 0.5) * 0.5; placeAt(player, s); updateModel(player, dt); player.model.root.visible = true; const rx = Math.cos(a), rz = -Math.sin(a); camera.position.set(p.x + Math.sin(a) * 3.6, y + 1.35, p.z + Math.cos(a) * 3.6); camera.lookAt(p.x + rx * -0.95, y + 0.95, p.z + rz * -0.95); fov = 44; }
+  if (kitShow > 0) { const s = 40, p = route.pointAt(s), t = route.tangentAt(s), y = groundHeight(data, p.x, p.z), a = Math.atan2(t.x, t.z) + 0.9 + Math.sin(menuT * 0.5) * 0.5; placeAt(player, s); player.bike.pos.y += 0.11; updateModel(player, dt); player.model.root.visible = true; const rx = Math.cos(a), rz = -Math.sin(a); camera.position.set(p.x + Math.sin(a) * 3.6, y + 1.35, p.z + Math.cos(a) * 3.6); camera.lookAt(p.x + rx * -0.95, y + 0.95, p.z + rz * -0.95); fov = 44; }
   else if (shotN % 4 === 0) { const a = bbYaw - 0.5 + u * 0.55, d = 84 - u * 14; camera.position.set(bb!.x + Math.sin(a) * d, BUDDHA_PLATFORM + 15 + u * 13, bb!.z + Math.cos(a) * d); camera.lookAt(bb!.x + Math.cos(a) * -17, BUDDHA_PLATFORM + 27, bb!.z - Math.sin(a) * -17); }
   else { const s0 = [0, 1180, 4720, 3250][shotN % 4], s = s0 + u * 46, p = route.pointAt(s), l = route.pointAt(s + 32), h = [0, 1.5, 3.2, 5.5][shotN % 4]; camera.position.set(p.x, groundHeight(data, p.x, p.z) + h, p.z); camera.lookAt(l.x, groundHeight(data, l.x, l.z) + h * 0.8 + 1, l.z); fov = 56; }
   camera.fov = fov; camera.updateProjectionMatrix();

@@ -4,7 +4,7 @@ import { type GameData, groundHeight } from '../core/data';
 import { Route } from '../core/route';
 import { buildTerrain, groundMaterial, type GroundMix } from './terrain';
 import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadMaterial } from './road';
-import { buildSky, buildLights, aimSun, light, TIME } from './sky';
+import { buildSky, buildLights, aimSun, light, TIME, TOUCH } from './sky';
 import { art } from './art';
 import { upgradeMaterials } from './materials';
 import { LodSet, updateLodSets } from './lodset';
@@ -51,7 +51,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   const set = (o: GroundMix, a: number, b: number, c: number, d: number) => { o.w[0] = a; o.w[1] = b; o.w[2] = c; o.w[3] = d; };
   const mixNear = (x: number, y: number, z: number, slope: number, o: GroundMix) => {
     const n = fbm(x / 40, z / 40), f = fbm(x / 9, z / 9), code = lu.at(x, z), dr = lu.distToRoad(x, z);
-    if (code !== LU.mainRoad && code !== LU.water && dr < 24 && inTown(x, z)) { const g = dr > 15 ? Math.min(1, (dr - 15) / 7) * 0.7 : 0; set(o, g, 0.08 * f, 1 - g - 0.08, 0); o.tint.setScalar(0.82 + f * 0.25); return; }
+    if (code !== LU.mainRoad && code !== LU.water && dr < 24 && inTown(x, z)) { const g = dr > 15 ? Math.min(1, (dr - 15) / 7) * 0.7 : 0; set(o, g, 0.08 * f, 1 - g - 0.08, 0); o.tint.setRGB(0.62 + f * 0.2, 0.60 + f * 0.19, 0.57 + f * 0.17); return; }
     switch (code) {
       case LU.residential: set(o, 0.35 + n * 0.4, 0.2 * f, 0.2 * (1 - n), 0.2); break;
       case LU.farm: set(o, 0.45 + n * 0.3, 0.15, 0, 0.3); break;
@@ -95,7 +95,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   scene.add(kickerMeshes(kickers, (x, z) => groundHeight(data, x, z)));
   const roadY = (x: number, z: number) => { const pr = route.project(new THREE.Vector3(x, 0, z)); return route.pointAt(pr.s).y; };
   const bbl = data.world.landmarks.find((l) => l.kind === 'big_buddha');
-  const veg = buildVegetation(lu, route, G, roadY, { density: opts.high ? 1 : 0.45, high: opts.high, keepClear: (x, z) => !!bbl && Math.hypot(x - bbl.x, z - bbl.z) < 48 });
+  const veg = buildVegetation(lu, route, G, roadY, { density: opts.high ? (TOUCH ? 0.65 : 1) : 0.45, high: opts.high, keepClear: (x, z) => !!bbl && Math.hypot(x - bbl.x, z - bbl.z) < 48 });
   scene.add(veg.group);
   console.log('vegetation instances', veg.count);
 

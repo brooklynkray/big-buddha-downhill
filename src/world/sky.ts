@@ -9,6 +9,8 @@ export const LIGHTS: Record<TimeOfDay, Light> = {
   day: { name: 'Blue sky midday', sun: dir(205, 56), sunColour: 0xfff0d8, sunPower: 5.2, sunU: 0.595, fog: [0.50, 0.60, 0.74], glow: [0.35, 0.30, 0.22], haze: 0.00022, ambSky: [0.56, 0.68, 0.90], ambGround: [0.26, 0.26, 0.16], env: 1.15, wet: 0.1, exposure: 0.95, lift: [0, 0.002, 0.006], gain: [1.02, 1.0, 0.98], sat: 1.14 },
   sunset: { name: 'Sunset', sun: dir(268, 15), sunColour: 0xff9a5c, sunPower: 4.8, sunU: 0.6055, fog: [0.44, 0.40, 0.50], glow: [1.0, 0.42, 0.24], haze: 0.00045, ambSky: [0.50, 0.50, 0.70], ambGround: [0.22, 0.17, 0.15], env: 1.25, wet: 0.45, exposure: 1.2, lift: [0.008, 0.002, 0.014], gain: [1.05, 0.97, 0.98], sat: 1.12 },
 };
+/** Phones and tablets: same picture, but careful with graphics memory. */
+export const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 export let light: Light = LIGHTS.golden;
 export const TIME = { value: 0 };   // seconds, shared by everything that sways or ripples
 
@@ -65,7 +67,7 @@ export function buildSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
 
 export function buildLights(scene: THREE.Scene, high: boolean) {
   const sun = new THREE.DirectionalLight(light.sunColour, light.sunPower);
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(high ? 3072 : 1536);
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(high ? (TOUCH ? 2048 : 2560) : 1536);
   const sc = sun.shadow.camera as THREE.OrthographicCamera, R = 62;
   sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 700;
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2.2;
