@@ -49,14 +49,14 @@ Tips:
 - **Online leaderboard:** finish a full ride and post your time with a nickname (not your real name). Tap **Leaderboard** on the title menu to see the fastest riders.
 - Watch for **oncoming traffic** in the right-hand lane. Drivers slow down and hoot if you're in their way, but hitting one knocks you off.
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
-- It starts on **Smooth**, which puts a steady picture first. On a newer phone, open **Graphics** and tap **Find my best level**, or try **Sharp**. On an old one, choose **Low**.
+- It starts on **Smooth**, which puts a steady picture first. To change it, see [Get the best graphics](#get-the-best-graphics).
 - The first load downloads about 10 MB, so give it a few seconds on mobile data.
 
 ## How to play on a laptop or computer
 
 Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Firefox, Brave or Safari, then press **Enter** on **Ride**.
 
-**Got a dedicated graphics card? Play on Ultra.** Open **Graphics** on the title menu and choose **Find my best level**: the game times your computer and picks for you. If it says your browser is using the built in graphics, then on Windows go to Settings, System, Display, Graphics, add your browser and choose High performance, and restart the browser. On Linux laptops with an NVIDIA card, `tools/play-ultra.sh` opens the game on the card.
+Got a gaming PC or laptop? See [Get the best graphics](#get-the-best-graphics) to play on Ultra.
 
 | Action | Keyboard | Controller |
 |---|---|---|
@@ -80,7 +80,53 @@ Tips:
 - **Banter** in the menu is cheeky by default. The adults only setting adds swearing, so leave it off if children are playing.
 - Look for the wooden **SHORTCUT** sign at the big hairpin about 850 m down, and hit the wooden kickers for air. Land straight for a speed boost.
 - Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
-- If it stutters, open **Graphics** and choose **Find my best level**, or go down a level yourself.
+- If it stutters, see [If something isn't right](#if-something-isnt-right).
+
+## Get the best graphics
+
+The game picks a sensible level the first time you play, so you can just ride. If you want to fine tune it, open **Graphics** on the title menu and choose **Find my best level**. It times your own device and picks for you. You can also change the level yourself and see what feels good.
+
+| Level | Best for | Where you'll see it |
+|---|---|---|
+| **Ultra** | A PC or laptop with its own graphics card (NVIDIA RTX, AMD Radeon RX and similar). 23 rivals, the thickest jungle and the longest views | Computers |
+| **High** | Most gaming PCs. 15 rivals and full detail | Computers |
+| **Sharp** | Newer phones and tablets. A finer picture and thicker jungle | Phones and tablets |
+| **Smooth** | Phones, tablets and everyday laptops. A steady picture comes first | Everything |
+| **Low** | Older devices that struggle with the rest | Everything |
+
+### Playing on Ultra
+
+Many laptops have two graphics chips: a basic one built in, and a faster graphics card. Browsers often use the basic one, even on a gaming laptop, and then Ultra will feel slow. If that's happening, the **Graphics** screen tells you.
+
+**Windows**
+1. Open **Settings > System > Display > Graphics**.
+2. Add your browser and choose **High performance**.
+3. Close the browser fully and open it again.
+4. In the game, open **Graphics** and choose **Ultra** or **Find my best level**.
+
+**Linux laptop with an NVIDIA card**
+
+A normal browser window will usually stay on the built in graphics. This small script opens the game in its own window on the NVIDIA card. It needs Brave, Chrome or Chromium, and the NVIDIA driver:
+
+```bash
+git clone --depth 1 https://github.com/brooklynkray/big-buddha-downhill.git
+cd big-buddha-downhill
+tools/play-ultra.sh
+```
+
+**Before you start Ultra, close anything else that uses your graphics card**, such as other games, video editors, and AI or voice typing apps that run on your own computer. If the card's memory fills up, the game may not start, and other programs can be affected too.
+
+### If something isn't right
+
+| What you see | What to try |
+|---|---|
+| It stutters or feels slow | Choose **Find my best level**, or go down one level. On a laptop, plug in the charger |
+| Ultra is slow on a gaming laptop | The browser is probably using the built in graphics: follow the steps above |
+| "Your browser could not start 3D graphics" | Close other games and heavy apps, then refresh the page. If it still won't start, turn on hardware acceleration in your browser settings |
+| The version at the bottom of the screen is older than the [newest one](CHANGELOG.md) | Close the game fully and open it again. Phones can keep an old copy for up to 10 minutes |
+| Your rider is stuck | Brake and steer away, or restart the race: press **R**, or pause and use the menu |
+
+**How it's been tested:** Ultra ran at 80 to 120 frames a second on most of the hill on an RTX 3050 laptop, with nothing else using the card. The phone and tablet levels have only been timed on simulated devices so far, so yours may differ. If it runs badly, please [open an issue](https://github.com/brooklynkray/big-buddha-downhill/issues) and say which device, browser and graphics level you used.
 
 ## What's new
 
