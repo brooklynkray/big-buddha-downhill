@@ -1,6 +1,6 @@
 // Keyboard + gamepad + on-screen touch input, merged into one control state.
 import { touch } from './touch';
-export interface Controls { steer: number; pedal: number; brake: number; tuck: boolean; bump: boolean; pause: boolean; restart: boolean; confirm: boolean }
+export interface Controls { steer: number; pedal: number; brake: number; tuck: boolean; bump: boolean; pause: boolean; restart: boolean; confirm: boolean; boost?: boolean; hop?: boolean }
 
 const keys = new Set<string>();
 const pressed = new Set<string>();
@@ -42,7 +42,8 @@ export function readControls(): Controls {
   let steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
   let pedal = k('KeyW', 'ArrowUp') ? 1 : 0;
   let brake = k('KeyS', 'ArrowDown') ? 1 : 0;
-  let tuck = k('ShiftLeft', 'ShiftRight');
+  let tuck = k('KeyC');
+  let boost = k('ShiftLeft', 'ShiftRight', 'KeyE');
   let bump = p('Space');
   let pause = p('Escape', 'KeyP');
   let restart = p('KeyR');
@@ -58,7 +59,7 @@ export function readControls(): Controls {
     if (ay > 0.35) brake = Math.max(brake, (ay - 0.35) / 0.65);
     pedal = Math.max(pedal, pad.buttons[7]?.value ?? 0, b[0] ? 1 : 0);   // RT or A
     brake = Math.max(brake, pad.buttons[6]?.value ?? 0, b[1] ? 1 : 0);   // LT or B
-    tuck = tuck || !!b[4] || !!b[5];                                        // bumpers
+    boost = boost || !!b[4] || !!b[5] || !!b[3];                            // bumpers or Y
     bump = bump || edge(2);                                                 // X
     pause = pause || edge(9);                                               // Start
     restart = restart || edge(8);                                           // Back
@@ -72,11 +73,11 @@ export function readControls(): Controls {
   }
   if (touch.pedal) pedal = 1;
   if (touch.brake) brake = 1;
-  tuck = tuck || touch.tuck;
+  boost = boost || touch.boost;
   bump = bump || touch.bump; touch.bump = false;
   pause = pause || touch.pause; touch.pause = false;
   pressed.clear();
-  return { steer, pedal, brake, tuck, bump, pause, restart, confirm };
+  return { steer, pedal, brake, tuck, bump, pause, restart, confirm, boost };
 }
 
 // Menu navigation (edge-triggered): arrows / WASD / d-pad / stick, Enter / A to confirm, Esc / B to go back.

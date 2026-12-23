@@ -1,230 +1,125 @@
-// Instanced tropical vegetation, chunked for frustum culling.
+// Plants the hillside: rainforest, coconut palms, bananas, bamboo, rubber rows, ferns and roadside grass, by land use.
+// Close plants are drawn in full, far ones simplified, and only what the camera can see is sent to the graphics card.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LanduseMap } from './landuse';
+import type { Route } from '../core/route';
 import { LU } from './landuse';
-import { frond } from './textures';
 import { fbm } from './noise';
+import * as F from './foliage';
 
-type Kind = 'jungle' | 'mid' | 'palm' | 'banana' | 'rubber' | 'bush' | 'bamboo';
+type Kind = 'giant' | 'mid' | 'palm' | 'banana' | 'rubber' | 'money' | 'bamboo' | 'nettle' | 'fern' | 'broad' | 'flower' | 'grass' | 'tallgrass' | 'weed';
+interface Species { full: F.Plant[]; far?: THREE.BufferGeometry[]; speck?: THREE.BufferGeometry[]; reach: number; shadow: boolean }
+interface Tile { x: number; z: number; r: number; from: number; to: number; yMid: number }
+const TILE = 48, SHADE = 98;
 
-function colourGeo(g: THREE.BufferGeometry, c: number, jitter = 0.08): THREE.BufferGeometry {
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  const base = new THREE.Color(c);
-  for (let i = 0; i < n; i++) {
-    const k = 1 - jitter + Math.random() * jitter * 2;
-    col[i * 3] = base.r * k; col[i * 3 + 1] = base.g * k; col[i * 3 + 2] = base.b * k;
+class Field {
+  private raw: { m: Float32Array; c: [number, number, number]; x: number; y: number; z: number }[] = [];
+  private mats = new Float32Array(0); private cols = new Float32Array(0); private tiles: Tile[] = [];
+  private near: THREE.InstancedMesh[] = []; private far?: THREE.InstancedMesh; private dots?: THREE.InstancedMesh; private shade?: THREE.InstancedMesh; private shadeN = 0;
+  constructor(private sp: Species, private v: number) {}
+  add(m: THREE.Matrix4, c: [number, number, number]) { const e = m.elements; this.raw.push({ m: new Float32Array(e), c, x: e[12], y: e[13], z: e[14] }); }
+  get count() { return this.raw.length || this.mats.length / 16; }
+  finish(group: THREE.Group, leaf: THREE.Material) {
+    const by = new Map<string, typeof this.raw>();
+    for (const i of this.raw) { const k = `${Math.floor(i.x / TILE)},${Math.floor(i.z / TILE)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(i); }
+    const n = this.raw.length; if (!n) return; this.mats = new Float32Array(n * 16); this.cols = new Float32Array(n * 3); let o = 0;
+    for (const [k, l] of by) { const [i, j] = k.split(',').map(Number), from = o; let lo = 1e9, hi = -1e9; for (const q of l) { this.mats.set(q.m, o * 16); this.cols.set(q.c, o * 3); o++; lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); }
+      this.tiles.push({ x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, r: TILE * 0.72 + (hi - lo) / 2 + 14, from, to: o, yMid: (lo + hi) / 2 + 6 }); }
+    this.raw = [];
+    let most = 0; for (const t of this.tiles) { let c = 0; for (const u of this.tiles) if (Math.hypot(u.x - t.x, u.z - t.z) < this.sp.reach + TILE) c += u.to - u.from; most = Math.max(most, c); }
+    const p = this.sp.full[this.v], make = (g: THREE.BufferGeometry, m: THREE.Material, cap: number, sh: boolean) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, cap)); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = sh; im.receiveShadow = true; im.count = 0; group.add(im); return im; };
+    this.near.push(make(p.leaf, leaf, most, false)); if (p.wood) this.near.push(make(p.wood, F.barkMaterial(p.bark!, p.tint), most, false));
+    if (this.sp.far) { this.far = make(this.sp.far[this.v], leaf, n, false); this.far.receiveShadow = false; }
+    if (this.sp.far && this.sp.shadow) { // a simple copy of the tree that is only ever seen by the sun
+      const sh = this.shade = make(this.sp.far[this.v], leaf, most, true); sh.onBeforeShadow = () => { sh.count = this.shadeN; }; sh.onAfterShadow = () => { sh.count = 0; };
+    }
+    if (this.sp.speck) { this.dots = make(this.sp.speck[this.v], leaf, n, false); this.dots.receiveShadow = false; }
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g.index ? g.toNonIndexed() : g;
-}
-
-const strip = (ps: THREE.BufferGeometry[]) => mergeGeometries(ps.map((p) => { if (p.attributes.uv) p.deleteAttribute('uv'); return p; }))!;
-const clump = (r: number, x: number, y: number, z: number, c: number, flat = 0.45) =>
-  colourGeo(new THREE.IcosahedronGeometry(r, 0).scale(1, flat, 1).rotateY(x * 1.7 + z).translate(x, y, z), c, 0.14);
-
-/** Emergent rainforest tree: tall, thin, pale trunk and a wide flat umbrella crown of many small clumps. */
-function umbrellaTree(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [colourGeo(new THREE.CylinderGeometry(0.22, 0.42, 14, 6).translate(0, 7, 0), 0x9d9483)];
-  // two forked limbs up into the crown
-  for (const [ax, az] of [[1, 0.3], [-0.8, -0.6], [0.2, 1]]) {
-    const limb = new THREE.CylinderGeometry(0.08, 0.16, 4.2, 5).translate(0, 2.1, 0);
-    limb.rotateZ(-ax * 0.55); limb.rotateX(az * 0.55); limb.translate(0, 12.5, 0);
-    parts.push(colourGeo(limb, 0x8f8676));
+  update(cam: THREE.Vector3, fr: THREE.Frustum, scale: number, farLimit: number) {
+    let a = 0, b = 0, e = 0; const s = new THREE.Sphere(), reach = this.sp.reach * scale;
+    for (const t of this.tiles) {
+      const d = Math.hypot(t.x - cam.x, t.z - cam.z); s.center.set(t.x, t.yMid, t.z); s.radius = t.r;
+      if (d < reach) { // kept all round (not just in view), because trees behind still throw shadows forward
+        if (d > 85 && !fr.intersectsSphere(s)) continue;
+        const cap = this.near[0].instanceMatrix.count, to = Math.min(t.to, t.from + cap - a); if (to <= t.from) continue;
+        for (const m of this.near) { m.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), a * 16); m.instanceColor!.array.set(this.cols.subarray(t.from * 3, to * 3), a * 3); } a += to - t.from;
+      } else if (this.dots && d > reach + 150 * scale) { if (d < farLimit && fr.intersectsSphere(s)) { this.dots.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), e * 16); this.dots.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), e * 3); e += t.to - t.from; } }
+      else if (this.far && d < farLimit && fr.intersectsSphere(s)) { this.far.instanceMatrix.array.set(this.mats.subarray(t.from * 16, t.to * 16), b * 16); this.far.instanceColor!.array.set(this.cols.subarray(t.from * 3, t.to * 3), b * 3); b += t.to - t.from; }
+    }
+    if (this.shade) { let k = 0; const cap = this.shade.instanceMatrix.count; for (const t of this.tiles) if (Math.hypot(t.x - cam.x, t.z - cam.z) < SHADE) { const to = Math.min(t.to, t.from + cap - k); if (to <= t.from) continue; this.shade.instanceMatrix.array.set(this.mats.subarray(t.from * 16, to * 16), k * 16); k += to - t.from; } this.shadeN = k; this.shade.visible = k > 0; const at = this.shade.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, k * 16); at.needsUpdate = true; }
+    const put = (m: THREE.InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; for (const at of [m.instanceMatrix, m.instanceColor!]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); at.needsUpdate = true; } };
+    for (const m of this.near) put(m, a); if (this.far) put(this.far, b); if (this.dots) put(this.dots, e);
   }
-  const greens = [0x3f7a2a, 0x58912f, 0x2f6421, 0x6c9d36, 0x4a8530];
-  for (let i = 0; i < 13; i++) {
-    const a = i * 2.39, rr = i === 0 ? 0 : 1.6 + (i % 4) * 1.25;
-    parts.push(clump(1.9 + (i % 3) * 0.5, Math.cos(a) * rr, 15.2 + (i % 3) * 0.6 - rr * 0.18, Math.sin(a) * rr, greens[i % greens.length], 0.42));
-  }
-  return strip(parts);
 }
 
-/** Mid-storey tree: crooked trunk, clumps at several heights (fig / mango / jackfruit kind of shape). */
-function midTree(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const t = new THREE.CylinderGeometry(0.18, 0.32, 7.5, 5).translate(0, 3.75, 0); t.rotateZ(0.08);
-  parts.push(colourGeo(t, 0x6e5d4a));
-  const greens = [0x2c5a1f, 0x3c7028, 0x24501b, 0x4f8630];
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.1, rr = 0.6 + (i % 3) * 1.1;
-    parts.push(clump(1.5 + (i % 2) * 0.6, Math.cos(a) * rr + 0.4, 5.5 + (i % 4) * 1.1, Math.sin(a) * rr, greens[i % greens.length], 0.6));
-  }
-  return strip(parts);
-}
+export interface Vegetation { group: THREE.Group; count: number; update(cam: THREE.PerspectiveCamera, force?: boolean): void }
 
-/** Para rubber tree: slim smooth grey trunk, slight lean, light airy crown high up. */
-function rubberTree(): THREE.BufferGeometry {
-  const t = new THREE.CylinderGeometry(0.12, 0.18, 9, 5).translate(0, 4.5, 0); t.rotateZ(0.06);
-  const parts = [colourGeo(t, 0x9a958a)];
-  // tapping scar: a pale band near the bottom
-  parts.push(colourGeo(new THREE.CylinderGeometry(0.185, 0.19, 0.7, 5).translate(0, 1.2, 0), 0xd8d0bc));
-  const greens = [0x6a9a37, 0x7fac3e, 0x5c8c32];
-  for (let i = 0; i < 6; i++) { const a = i * 2.5, rr = 0.5 + (i % 3) * 0.8; parts.push(clump(1.1 + (i % 2) * 0.4, Math.cos(a) * rr + 0.4, 8.2 + (i % 3) * 0.9, Math.sin(a) * rr, greens[i % 3], 0.65)); }
-  return strip(parts);
-}
-
-function bush(): THREE.BufferGeometry {
-  const parts = [colourGeo(new THREE.IcosahedronGeometry(1.3, 0).scale(1.2, 0.8, 1.2).translate(0, 0.8, 0), 0x3d7330, 0.15),
-    colourGeo(new THREE.IcosahedronGeometry(0.9, 0).translate(0.9, 0.7, 0.4), 0x4b8436, 0.15)];
-  return mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p; }))!;
-}
-
-function bamboo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4, r = 0.3 + (i % 3) * 0.25, h = 8 + (i % 4) * 1.5;
-    const g = new THREE.CylinderGeometry(0.07, 0.09, h, 4).translate(0, h / 2, 0);
-    g.rotateZ((Math.cos(a) * 0.18)); g.rotateX(Math.sin(a) * 0.18); g.translate(Math.cos(a) * r, 0, Math.sin(a) * r);
-    parts.push(colourGeo(g, 0x7d8f3a));
-  }
-  for (let i = 0; i < 6; i++) { const a = i * 1.1; parts.push(colourGeo(new THREE.IcosahedronGeometry(1.1, 0).scale(1, 0.5, 1).translate(Math.cos(a) * 1.3, 5 + i * 0.8, Math.sin(a) * 1.3), 0x5d8a34, 0.15)); }
-  return mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p; }))!;
-}
-
-/** Palm: curved trunk (vertex coloured) + frond cards (textured, alpha tested). */
-function palmTrunk(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  let x = 0, y = 0;
-  for (let i = 0; i < 6; i++) {
-    const h = 2.1, lean = 0.06 + i * 0.035;
-    const g = new THREE.CylinderGeometry(0.17 - i * 0.012, 0.2 - i * 0.012, h, 6).translate(0, h / 2, 0).rotateZ(-lean).translate(x, y, 0);
-    x += Math.sin(lean) * h; y += Math.cos(lean) * h;
-    parts.push(colourGeo(g, i % 2 ? 0x7a6a55 : 0x6d5e4a));
-  }
-  parts.push(colourGeo(new THREE.IcosahedronGeometry(0.45, 0).translate(x, y, 0), 0x6b7a2c));
-  const g = mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p; }))!;
-  g.userData.top = [x, y];
-  return g;
-}
-function palmFronds(top: [number, number]): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.2;
-    const len = 4.6, droop = 0.55 + (i % 3) * 0.15;
-    const g = new THREE.PlaneGeometry(1.6, len, 1, 3);
-    // bend down along its length
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let k = 0; k < p.count; k++) { const yy = p.getY(k) + len / 2; p.setXYZ(k, p.getX(k), yy, -Math.pow(yy / len, 2) * 2.2); }
-    g.rotateX(-Math.PI / 2 + droop).rotateY(a).translate(top[0], top[1], 0);
-    parts.push(g);
-  }
-  return mergeGeometries(parts)!;
-}
-function bananaLeaves(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 7; i++) {
-    const g = new THREE.PlaneGeometry(1.1, 2.6, 1, 2);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let k = 0; k < p.count; k++) { const yy = p.getY(k) + 1.3; p.setXYZ(k, p.getX(k), yy, -Math.pow(yy / 2.6, 2) * 0.9); }
-    g.rotateX(-Math.PI / 2 + 0.9).rotateY((i / 7) * Math.PI * 2).translate(0, 2.6 + (i % 3) * 0.3, 0);
-    parts.push(g);
-  }
-  return mergeGeometries(parts)!;
-}
-function bananaStem() { const g = colourGeo(new THREE.CylinderGeometry(0.14, 0.2, 2.8, 5).translate(0, 1.4, 0), 0x6f8a3a); g.deleteAttribute('uv'); return g; }
-
-interface Instance { x: number; y: number; z: number; s: number; r: number; k: Kind; tint: number }
-
-export function buildVegetation(lu: LanduseMap, height: (x: number, z: number) => number, roadY: (x: number, z: number) => number, opts: { density?: number } = {}): THREE.Group {
-  const group = new THREE.Group();
-  const dens = opts.density ?? 1;
-  const inst: Instance[] = [];
-  let seed = 12345;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const step = 5;
-  const x1 = lu.x0 + lu.w * lu.res, z1 = lu.z0 + lu.h * lu.res;
+export function buildVegetation(lu: LanduseMap, route: Route, height: (x: number, z: number) => number, roadY: (x: number, z: number) => number, opts: { density: number; high: boolean; keepClear?: (x: number, z: number) => boolean }): Vegetation {
+  const group = new THREE.Group(), leaf = F.leafMaterial(opts.high), T = F.T;
+  const two = (f: (l: 0 | 1, s: number) => F.Plant, reach: number, sp: [Parameters<typeof F.speck>[0], number, number]): Species => ({ speck: [F.speck(...sp, 11), F.speck(...sp, 29)], full: [f(0, 11), f(0, 29)], far: [F.oneDraw(f(1, 11)), F.oneDraw(f(1, 29))], reach, shadow: true });
+  const low = (tiles: Parameters<typeof F.lowPlant>[0], size: number, n: number, reach: number, lean = 0.25, shadow = false): Species => ({ full: [F.lowPlant(tiles, size, n, 5, lean), F.lowPlant(tiles, size, n, 8, lean)], reach, shadow });
+  const species: Record<Kind, Species> = {
+    giant: two(F.giantTree, 105, ['tree', 22, 6.4]), mid: two(F.midTree, 95, ['tree', 11.5, 3.9]), palm: two(F.coconutPalm, 110, ['palm', 10, 4.6]), banana: two(F.bananaPlant, 70, ['banana', 4, 2.5]), rubber: two(F.rubberTree, 80, ['tree', 11.5, 2.9]), money: two(F.moneyTree, 75, ['tree', 6, 2.4]), bamboo: two(F.bamboo, 80, ['bamboo', 10, 2.6]),
+    nettle: low([T.nettle, T.moneyTall, T.nettle], 1.9, 5, 95, 0.3), fern: low([T.fern], 1.35, 5, 60, 0.55), broad: low([T.anthurium, T.calathea], 1.3, 5, 60, 0.45), flower: low([T.flower], 1.2, 4, 60, 0.2), grass: low([T.grass], 0.75, 3, 55, 0.2), tallgrass: low([T.tallGrass], 1.15, 3, 65, 0.2), weed: low([T.weed, T.fern], 0.7, 3, 45, 0.5),
+  };
+  const fields = Object.fromEntries((Object.keys(species) as Kind[]).map((k) => [k, [new Field(species[k], 0), new Field(species[k], 1)]])) as Record<Kind, [Field, Field]>;
+  let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  const put = (k: Kind, x: number, z: number, s: number, tilt = 0.05) => {
+    const y = height(x, z); if (Number.isNaN(y) || y < 1.2) return;
+    q.setFromEuler(e.set((rnd() - 0.5) * tilt * 2, rnd() * Math.PI * 2, (rnd() - 0.5) * tilt * 2)); m4.compose(pos.set(x, y - 0.08, z), q, sc.set(s * (0.92 + rnd() * 0.16), s, s * (0.92 + rnd() * 0.16)));
+    const t = rnd(), l = 0.78 + rnd() * 0.4; fields[k][rnd() < 0.5 ? 0 : 1].add(m4, [l * (0.82 + t * 0.42), l, l * (0.95 - t * 0.3)]);
+  };
+  // ---- the hillside, on a jittered grid
+  const step = 5, x1 = lu.x0 + lu.w * lu.res, z1 = lu.z0 + lu.h * lu.res;
   for (let z = lu.z0; z < z1; z += step) for (let x = lu.x0; x < x1; x += step) {
-    const px = x + rnd() * step, pz = z + rnd() * step;
-    const code = lu.at(px, pz);
-    const clear = lu.clearance(px, pz);
-    const dRoad = lu.distToRoad(px, pz);
-    if (clear < 3.5 || code === LU.water || code === LU.building || code === LU.parking) continue;
-    // keep a little open verge right by the race road, then thick growth
-    if (dRoad < 6.5) continue;
-    const near = dRoad < 60 ? 1 : dRoad < 200 ? 0.35 : 0.06;
-    // downhill side of the road: keep it lower and sparser so the views over Chalong Bay stay open
-    const below = dRoad < 90 ? roadY(px, pz) - height(px, pz) : 0;
-    const view = below > 6 ? Math.max(0.15, 1 - (below - 6) / 25) : 1;
-    const n = fbm(px / 60, pz / 60);
-    let p = 0; let k: Kind = 'jungle';
-    const r = rnd();
+    const px = x + rnd() * step, pz = z + rnd() * step, code = lu.at(px, pz), clear = lu.clearance(px, pz), dr = lu.distToRoad(px, pz), r = rnd();
+    if (clear < 3 || code === LU.water || code === LU.building || code === LU.parking || dr < 6.2 || opts.keepClear?.(px, pz)) continue;
+    const near = dr < 55 ? 1 : dr < 200 ? 0.5 : 0.2, big = dr < 200 ? 1 : 1.35;
+    // on the downhill side keep things low, so the views over Chalong Bay stay open
+    const below = dr < 90 ? roadY(px, pz) - height(px, pz) : 0, view = below > 5 ? Math.max(0.12, 1 - (below - 5) / 20) : 1, n = fbm(px / 60, pz / 60);
+    let k: Kind | null = null, p = 0;
     switch (code) {
-      case LU.jungle: case LU.forest:
-        p = (0.45 + n * 0.5) * near * view;
-        if (dRoad < 14) k = r < 0.36 ? 'bush' : r < 0.56 ? 'banana' : r < 0.78 ? 'palm' : r < 0.86 ? 'bamboo' : 'mid';
-        else k = r < 0.2 ? 'palm' : r < 0.25 ? 'bamboo' : r < 0.36 ? 'bush' : r < 0.43 ? 'banana' : r < 0.72 ? 'mid' : 'jungle';
-        if (view < 1 && (k === 'jungle' || k === 'mid') && r < 0.6) k = r < 0.3 ? 'palm' : 'bush';
+      case LU.jungle: case LU.forest: p = (0.5 + n * 0.5) * near * (view < 1 ? 0.75 : 1);
+        if (dr < 11) k = r < 0.30 ? 'money' : r < 0.52 ? 'banana' : r < 0.70 ? 'palm' : r < 0.80 ? 'bamboo' : 'mid';
+        else k = r < 0.14 ? 'palm' : r < 0.21 ? 'bamboo' : r < 0.30 ? 'money' : r < 0.36 ? 'banana' : r < 0.66 ? 'mid' : 'giant';
+        if (view < 1 && (k === 'giant' || k === 'mid' || k === 'bamboo')) k = r < 0.42 ? 'palm' : view < 0.6 ? 'banana' : 'money';
         break;
-      case LU.farm:
-        p = 0.45 * near;
-        k = r < 0.6 ? 'rubber' : r < 0.8 ? 'palm' : 'banana'; break;
-      case LU.residential:
-        p = 0.22 * Math.max(near, 0.5);
-        k = r < 0.5 ? 'palm' : r < 0.72 ? 'banana' : r < 0.88 ? 'bush' : 'mid'; break;
-      case LU.grass: p = 0.06 * near; k = r < 0.5 ? 'palm' : 'bush'; break;
-      case LU.verge: p = dRoad < 12 ? 0.25 : 0.4; k = r < 0.4 ? 'bush' : r < 0.58 ? 'banana' : r < 0.8 ? 'palm' : 'mid'; break;
-      case LU.bare: p = 0.02; k = 'bush'; break;
-      default: p = 0.05; k = 'bush';
+      case LU.farm: p = 0.55 * near; k = r < 0.62 ? 'rubber' : r < 0.82 ? 'palm' : 'banana'; break;
+      case LU.residential: p = 0.2 * Math.max(near, 0.5); k = r < 0.45 ? 'palm' : r < 0.62 ? 'banana' : r < 0.82 ? 'mid' : 'money'; break;
+      case LU.grass: p = 0.07; k = r < 0.5 ? 'palm' : 'mid'; break;
+      case LU.verge: p = dr < 9 ? 0.10 : 0.42; k = r < 0.3 ? 'money' : r < 0.5 ? 'banana' : r < 0.78 ? 'palm' : 'mid'; break;
+      default: p = 0;
     }
-    if (rnd() > p * dens) continue;
-    // rubber trees grow in rows: snap to a 7 m grid
-    let fx = px, fz = pz;
-    if (k === 'rubber') { fx = Math.round(px / 7) * 7; fz = Math.round(pz / 5) * 5; if (lu.clearance(fx, fz) < 3.5) continue; }
-    const y = height(fx, fz);
-    if (Number.isNaN(y) || y < 1.2) continue;
-    inst.push({ x: fx, y, z: fz, s: 0.75 + rnd() * 0.6, r: rnd() * Math.PI * 2, k, tint: rnd() });
-  }
-
-  const vc = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const leafTex = frond();
-  // two-sided leaves without DoubleSide: add a reversed copy, and point every normal up so both faces catch the sun
-  const upNormals = (g: THREE.BufferGeometry) => {
-    const ni = g.index ? g.toNonIndexed() : g;
-    const back = ni.clone();
-    const p = back.attributes.position as THREE.BufferAttribute, u = back.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i += 3) { // swap 2nd and 3rd vertex of every triangle
-      for (const a of [p, u]) { const t = [a.getX(i + 1), a.getY(i + 1), a.itemSize > 2 ? a.getZ(i + 1) : 0]; a.setXY(i + 1, a.getX(i + 2), a.getY(i + 2)); if (a.itemSize > 2) a.setZ(i + 1, a.getZ(i + 2)); a.setXY(i + 2, t[0], t[1]); if (a.itemSize > 2) a.setZ(i + 2, t[2]); }
+    if (k && rnd() < p) {
+      let fx = px, fz = pz; if (k === 'rubber') { fx = Math.round(px / 7) * 7; fz = Math.round(pz / 5) * 5; if (lu.clearance(fx, fz) < 3.5) k = null; }
+      // crowns must not hang through the road: big trees stand further back
+      if (k === 'giant' && dr < 13) k = 'mid'; if (k) put(k, fx, fz, (0.78 + rnd() * 0.5) * big, 0.04);
     }
-    const both = mergeGeometries([ni, back])!;
-    const n = both.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.15, 1, 0.1);
-    return both;
-  };
-  const leaf = new THREE.MeshLambertMaterial({ map: leafTex, alphaTest: 0.45 });
-  const trunk = palmTrunk();
-  const geos: Record<string, { g: THREE.BufferGeometry; m: THREE.Material; kinds: Kind[] }> = {
-    jungle: { g: umbrellaTree(), m: vc, kinds: ['jungle'] },
-    mid: { g: midTree(), m: vc, kinds: ['mid'] },
-    rubber: { g: rubberTree(), m: vc, kinds: ['rubber'] },
-    bush: { g: bush(), m: vc, kinds: ['bush'] },
-    bamboo: { g: bamboo(), m: vc, kinds: ['bamboo'] },
-    palmTrunk: { g: trunk, m: vc, kinds: ['palm'] },
-    palmLeaf: { g: upNormals(palmFronds(trunk.userData.top)), m: leaf, kinds: ['palm'] },
-    bananaStem: { g: bananaStem(), m: vc, kinds: ['banana'] },
-    bananaLeaf: { g: upNormals(bananaLeaves()), m: leaf, kinds: ['banana'] },
-  };
-  // chunk instances into 300 m tiles so off-screen tiles are culled
-  const CH = 300;
-  const tiles = new Map<string, Instance[]>();
-  for (const i of inst) { const key = `${Math.floor(i.x / CH)},${Math.floor(i.z / CH)}`; (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i); }
-  const tint = new THREE.Color();
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  for (const list of tiles.values()) {
-    for (const { g, m, kinds } of Object.values(geos)) {
-      const sel = list.filter((i) => kinds.includes(i.k));
-      if (!sel.length) continue;
-      const im = new THREE.InstancedMesh(g, m, sel.length);
-      sel.forEach((i, n) => {
-        q.setFromAxisAngle(up, i.r); m4.compose(pos.set(i.x, i.y - 0.2, i.z), q, sc.setScalar(i.s)); im.setMatrixAt(n, m4);
-        const t = i.tint, l = 0.82 + t * 0.36;
-        im.setColorAt(n, tint.setRGB(l * (0.92 + t * 0.16), l, l * (1.06 - t * 0.2)));
-      });
-      im.computeBoundingSphere();
-      im.castShadow = m !== leaf; im.receiveShadow = false;
-      group.add(im);
+    // undergrowth close to the road, thick under the trees
+    if (dr < 48 && (code === LU.jungle || code === LU.forest || code === LU.verge || code === LU.farm)) {
+      const c = Math.round((dr < 22 ? 5 : 2) * opts.density + rnd());
+      for (let i = 0; i < c; i++) { const ux = px + (rnd() - 0.5) * 6, uz = pz + (rnd() - 0.5) * 6; if (lu.clearance(ux, uz) < 2 || lu.distToRoad(ux, uz) < 5.5) continue; const u = rnd(); put(u < 0.28 ? 'nettle' : u < 0.52 ? 'fern' : u < 0.72 ? 'broad' : u < 0.77 ? 'flower' : u < 0.9 ? 'tallgrass' : 'weed', ux, uz, 0.7 + rnd() * 0.8, 0.15); }
     }
   }
-  group.userData.count = inst.length;
-  return group;
+  // ---- the verge itself: grass and weeds in drifts, right up to the broken edge of the tarmac
+  const half = route.width / 2, P = new THREE.Vector3(), R = new THREE.Vector3();
+  for (let s = 6; s < route.length; s += 0.5 / opts.density) {
+    route.pointAt(s, P); route.rightAt(s, R); const town = s > 4300;
+    for (const sd of [-1, 1]) {
+      const drift = fbm(s / 9 + sd * 40, sd * 7); if (rnd() > (town ? 0.10 : 0.25 + drift * 1.1)) continue;
+      const off = half + 0.55 + Math.pow(rnd(), 1.5) * (town ? 1.2 : 3.6), x = P.x + R.x * sd * off, z = P.z + R.z * sd * off;
+      if (lu.distToRoad(x, z) < 0.1 && lu.at(x, z) !== LU.mainRoad && lu.at(x, z) !== LU.verge) continue; const c = lu.at(x, z); if (c === LU.sideRoad || c === LU.building || c === LU.parking || opts.keepClear?.(x, z)) continue;
+      const u = rnd(); put(u < 0.62 ? 'grass' : u < 0.82 ? 'tallgrass' : u < 0.93 ? 'weed' : u < 0.97 ? 'fern' : 'flower', x, z, 0.55 + rnd() * 0.65, 0.12);
+    }
+  }
+  let count = 0; const all = Object.values(fields).flat(); for (const f of all) { count += f.count; f.finish(group, leaf); }
+  const last = new THREE.Vector3(1e9, 0, 0), lastQ = new THREE.Quaternion(), wide = new THREE.PerspectiveCamera(), fr = new THREE.Frustum(), vp = new THREE.Matrix4();
+  return { group, count, update(cam, force) {
+    if (!force && last.distanceTo(cam.position) < 6 && lastQ.angleTo(cam.quaternion) < 0.1) return;
+    last.copy(cam.position); lastQ.copy(cam.quaternion);
+    wide.copy(cam, false); wide.fov = Math.min(120, cam.fov + 22); wide.aspect = cam.aspect * 1.08; wide.near = 0.1; wide.far = 6000; wide.updateProjectionMatrix(); wide.position.copy(cam.position); wide.quaternion.copy(cam.quaternion); wide.updateMatrixWorld(true);
+    fr.setFromProjectionMatrix(vp.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse));
+    for (const f of all) f.update(cam.position, fr, opts.high ? 1 : 0.6, opts.high ? 2600 : 1100);
+  } };
 }

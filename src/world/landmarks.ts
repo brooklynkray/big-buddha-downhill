@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import type { GameData, Landmark } from '../core/data';
 import { flattenDisc, flattenPoly, groundHeight } from '../core/data';
 import type { Route } from '../core/route';
+import { LodSet } from './lodset';
 import { buildBigBuddha, buildGoldenBuddha } from '../models/buddha';
 import { tukTukGeometry, carGeometry, atvGeometry, pickupGeometry, VEHICLE_MAT } from '../models/vehicles';
 import { elephantGeometry, tigerGeometry, rabbitGeometry, ANIMAL_MAT } from '../models/animals';
+import { marketStall, type Wares } from './market';
 import { sign, metalRoof, thatch, concrete, chequer, wall } from './textures';
 
 export const BUDDHA_PLATFORM = 375; // m; estimate: a flight of steps above the 369 m car park (DSM includes the statue itself)
@@ -51,13 +53,11 @@ export function sala(w: number, d: number, h: number, roofMat: THREE.Material): 
   return g;
 }
 
-function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, list: { p: THREE.Vector3; yaw: number; s?: number }[]) {
-  const im = new THREE.InstancedMesh(geo, mat, list.length);
-  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4();
-  list.forEach((it, i) => im.setMatrixAt(i, m.compose(it.p, q.setFromAxisAngle(up, it.yaw), new THREE.Vector3().setScalar(it.s ?? 1))));
-  im.castShadow = true; im.computeBoundingSphere();
-  return im;
+function instanced(geo: THREE.BufferGeometry | [THREE.BufferGeometry, THREE.BufferGeometry], mat: THREE.Material, list: { p: THREE.Vector3; yaw: number; s?: number }[]) {
+  const up = new THREE.Vector3(0, 1, 0), [near, far] = Array.isArray(geo) ? geo : [geo, null];
+  return new LodSet(near, far, mat, list.map((it) => new THREE.Matrix4().compose(it.p, new THREE.Quaternion().setFromAxisAngle(up, it.yaw), new THREE.Vector3().setScalar(it.s ?? 1))), far ? 38 : 90).group;
 }
+const both = (f: (l: 0 | 1) => THREE.BufferGeometry): [THREE.BufferGeometry, THREE.BufferGeometry] => [f(0), f(1)];
 
 export interface Placed { kind: string; name: string; s: number; pos: THREE.Vector3; camera: { from: THREE.Vector3; to: THREE.Vector3 } }
 
@@ -131,13 +131,13 @@ export function buildLandmarks(d: GameData, route: Route) {
       if (k % 4 < 2) tuks[k % 4].push(item); else cars[k % 3].push(item);
     }
     const tukCols: [number, number][] = [[0xd7261e, 0xffd400], [0x1e5bd7, 0xffffff], [0x7ed321, 0x1e5bd7], [0xffc400, 0xd7261e]]; // red, blue, lime, yellow as in the reference photos
-    tukCols.forEach(([a, b], i) => tuks[i].length && group.add(instanced(tukTukGeometry(a, b), VEHICLE_MAT, tuks[i])));
-    [0xf2f2f2, 0x222222, 0xb5b9bd].forEach((c, i) => cars[i].length && group.add(instanced(carGeometry(c), VEHICLE_MAT, cars[i])));
+    tukCols.forEach(([a, b], i) => tuks[i].length && group.add(instanced(both((l) => tukTukGeometry(a, b, l)), VEHICLE_MAT, tuks[i])));
+    [0xf2f2f2, 0x222222, 0xb5b9bd].forEach((c, i) => cars[i].length && group.add(instanced(both((l) => carGeometry(c, l)), VEHICLE_MAT, cars[i])));
     // tuk tuk rank right by the start line
     const rank: { p: THREE.Vector3; yaw: number }[] = [];
     for (let i = 0; i < 4; i++) { const p = roadside(14 + i * 4.5, -1, 2.2); rank.push({ p, yaw: Math.atan2(route.tangentAt(14).x, route.tangentAt(14).z) }); }
-    group.add(instanced(tukTukGeometry(0xd7261e, 0xffd400), VEHICLE_MAT, rank.slice(0, 2)));
-    group.add(instanced(tukTukGeometry(0xffc400, 0xd7261e), VEHICLE_MAT, rank.slice(2)));
+    group.add(instanced(both((l) => tukTukGeometry(0xd7261e, 0xffd400, l)), VEHICLE_MAT, rank.slice(0, 2)));
+    group.add(instanced(both((l) => tukTukGeometry(0xffc400, 0xd7261e, l)), VEHICLE_MAT, rank.slice(2)));
   }
   // cafe next to the car park (in the brief; not tagged in OSM, so its exact spot is an estimate by the car park edge)
   {
@@ -161,17 +161,11 @@ export function buildLandmarks(d: GameData, route: Route) {
   }
   // rows of green-roofed souvenir stalls lining the access road (aerial photo)
   {
-    const stallRoof = lam({ map: metalRoof('#2f8f55'), side: THREE.DoubleSide });
-    const stallBody = lam({ color: 0xd9d2c0 });
-    const goods = [0xd32f2f, 0xffb300, 0x1e88e5, 0x8e24aa, 0x43a047];
+    const kinds: Wares[] = ['clothes', 'fruit', 'gifts', 'food', 'clothes', 'gifts', 'fruit'];
     for (let s = 34; s < 120; s += 5.5) {
       const p = roadside(s, -1, 4.5);
-      const st = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 3.5), stallBody); b.position.y = 1.2; st.add(b);
-      const g2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.2, 0.4), lam({ color: goods[Math.floor(s) % goods.length] })); g2.position.set(0, 1.1, 1.8); st.add(g2);
-      const r = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.12, 5.2), stallRoof); r.position.set(0, 2.75, 0.6); r.rotation.x = -0.12; st.add(r);
+      const k = Math.round((s - 34) / 5.5), st = marketStall(s, kinds[k % kinds.length], [0x4f9a68, 0x3f8a5c, 0x5aa574][k % 3]);
       st.position.copy(p); st.rotation.y = faceRoad(s, -1);
-      st.traverse((o) => { o.castShadow = true; });
       group.add(st);
     }
   }
@@ -245,14 +239,17 @@ export function buildLandmarks(d: GameData, route: Route) {
       }
       case 'elephant': {
         const g = new THREE.Group();
-        const pos = lm.offset < 40 ? site : roadside(s, side, 18);
+        let pos = lm.offset < 40 ? site.clone() : roadside(s, side, 18);
+        // nobody stands in the road, least of all an elephant: move the camp back until its front fence is clear of the tarmac
+        const clear = (p: THREE.Vector3) => { let m = 1e9; for (const x of [-10, -5, 0, 5, 10]) for (const z of [-5, 1, 7]) { const c = Math.cos(yawRoad), n = Math.sin(yawRoad); m = Math.min(m, route.project(new THREE.Vector3(p.x + x * c + z * n, 0, p.z - x * n + z * c)).dist); } return m; };
+        for (let o = 12; clear(pos) < route.width / 2 + 2 && o < 40; o += 2) pos = roadside(s, side, o);
         const s1 = sala(6, 5, 3, thatchM); s1.position.set(-6, 0, -3); g.add(s1);
         const s2 = sala(4, 4, 2.6, thatchM); s2.position.set(5, 0, -5); g.add(s2);
         // tall mounting platform
         const plat = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.6, 2.5), lam({ color: 0x6b4a2e })); plat.position.set(2, 1.3, 2); g.add(plat);
         const herd = [{ p: new THREE.Vector3(-1, 0, 4), yaw: 0.6 }, { p: new THREE.Vector3(6, 0, 1), yaw: -0.9 }];
         if (lm.name === 'Elephant farm' || lm.name === 'Elephant bathing') herd.push({ p: new THREE.Vector3(-8, 0, 3), yaw: 2.2 });
-        g.add(instanced(elephantGeometry(), ANIMAL_MAT, herd));
+        g.add(instanced(both((l) => elephantGeometry(l)), ANIMAL_MAT, herd));
         // bamboo fence along the front
         const fence = new THREE.Mesh(new THREE.BoxGeometry(20, 1.2, 0.15), lam({ color: 0xa88a52 })); fence.position.set(0, 0.6, 7); g.add(fence);
         g.position.copy(pos); g.position.y = H(pos.x, pos.z); g.rotation.y = yawRoad;
@@ -271,9 +268,9 @@ export function buildLandmarks(d: GameData, route: Route) {
         for (const x of [-5, 5]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5, 1.4), lam({ map: st })); pil.position.set(x, 2.5, 0); g.add(pil); }
         const beam = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.6, 0.8), [STEEL, STEEL, STEEL, STEEL, lam({ map: sign('TIGER PARK', { bg: '#141414', fg: '#ff8c1a', sub: 'สวนเสือ · BIG BUDDHA', w: 1024, h: 150 }) }), STEEL]);
         beam.position.set(0, 5.6, 0); g.add(beam);
-        g.add(instanced(tigerGeometry(), ANIMAL_MAT, [{ p: new THREE.Vector3(-8.5, 0, 1.5), yaw: 0.4 }, { p: new THREE.Vector3(8.5, 0, 1.5), yaw: -0.4 }]));
+        g.add(instanced(both((l) => tigerGeometry(l)), ANIMAL_MAT, [{ p: new THREE.Vector3(-8.5, 0, 1.5), yaw: 0.4 }, { p: new THREE.Vector3(8.5, 0, 1.5), yaw: -0.4 }]));
         const vans: { p: THREE.Vector3; yaw: number }[] = [{ p: new THREE.Vector3(-6, 0, -9), yaw: 0.1 }, { p: new THREE.Vector3(-2, 0, -10), yaw: 0.1 }, { p: new THREE.Vector3(3, 0, -9.5), yaw: -0.1 }];
-        g.add(instanced(pickupGeometry(0xf5f5f5), VEHICLE_MAT, vans));
+        g.add(instanced(both((l) => pickupGeometry(0xf5f5f5, l)), VEHICLE_MAT, vans));
         g.position.copy(roadside(s, side, 6)); g.rotation.y = yawRoad;
         g.traverse((o) => { o.castShadow = true; });
         group.add(g);
@@ -285,7 +282,7 @@ export function buildLandmarks(d: GameData, route: Route) {
         const shed = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 5), lam({ map: wall('#dcd3bf', 9, false) })); shed.position.set(0, 1.5, -5); g.add(shed);
         const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.2, 7), lam({ map: metalRoof('#1f5fa8') })); roof.position.set(0, 3.2, -4.5); roof.rotation.x = 0.08; g.add(roof);
         const cols = [0xd32f2f, 0xffb300, 0x1e88e5, 0x2e7d32, 0xff6f00];
-        cols.forEach((c, i) => g.add(instanced(atvGeometry(c), VEHICLE_MAT, [0, 1].map((r) => ({ p: new THREE.Vector3(-6 + i * 2.8, 0, r * 2.4), yaw: Math.PI + (i % 2) * 0.1 })))));
+        cols.forEach((c, i) => g.add(instanced(both((l) => atvGeometry(c, l)), VEHICLE_MAT, [0, 1].map((r) => ({ p: new THREE.Vector3(-6 + i * 2.8, 0, r * 2.4), yaw: Math.PI + (i % 2) * 0.1 })))));
         const yard = new THREE.Mesh(new THREE.CircleGeometry(11, 16).rotateX(-Math.PI / 2), lam({ color: 0xa86a3e })); yard.position.y = 0.06; g.add(yard);
         g.position.copy(roadside(s, side, 12)); g.rotation.y = yawRoad;
         g.traverse((o) => { o.castShadow = true; });

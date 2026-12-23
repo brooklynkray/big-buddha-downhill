@@ -2,11 +2,12 @@
 // drawn at their mapped spot by category. A place mapped inside a building gives that building a matching sign;
 // the rest get a small stall, shop or platform of their own. Signs are plain lettering: real independent names
 // where OSM has one, never logos, and chains (convenience stores) stay generic.
+import { marketStall } from './market';
 import * as THREE from 'three';
 import type { Building, Poi } from '../core/data';
 import type { Route } from '../core/route';
 import { billboard, sala } from './landmarks';
-import { sign, metalRoof, thatch, wall } from './textures';
+import { sign, metalRoof, thatch } from './textures';
 
 export type SignSpec = [string, string, string, string?];
 const lam = (p: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial(p);
@@ -174,16 +175,12 @@ export function buildPois(pois: Poi[], attached: Set<string>, route: Route, H: (
       default: {
         // a small open-fronted shop or food stall with a roller-door front, an awning and its sign
         const food = p.cat === 'food' || p.cat === 'cafe';
-        const body = new THREE.Mesh(new THREE.BoxGeometry(6, 3.2, 5), lam({ map: wall(['#f4e3c1', '#cfe2ec', '#f2c6b0', '#e6efa8', '#ffffff'][Math.abs(Math.round(p.x)) % 5], Math.round(p.s), false) }));
-        body.position.set(0, 1.6, -0.5); g.add(body);
-        const open = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.4), lam({ color: 0x2b2520 })); open.position.set(0, 1.25, 2.01); g.add(open);
-        const awnCol = sg ? new THREE.Color(sg[1]).getHex() : 0x1f6fbf;
-        const awning = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.12, 2.2), lam({ color: awnCol, side: THREE.DoubleSide })); awning.position.set(0, 2.75, 3); awning.rotation.x = 0.12; g.add(awning);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.2, 5.6), lam({ map: metalRoof('#9aa0a4') })); roof.position.set(0, 3.3, -0.5); roof.rotation.x = 0.06; g.add(roof);
+        const awnCol = sg ? new THREE.Color(sg[1]).lerp(new THREE.Color(0x8a8a86), 0.35).getHex() : 0x4a7aa8;
+        g.add(marketStall(p.s, food ? 'food' : p.cat === 'art' ? 'gifts' : (['fruit', 'gifts', 'clothes'] as const)[Math.abs(Math.round(p.x)) % 3], awnCol, 6));
         if (sg) {
           const face = lam({ map: sign(sg[0], { bg: sg[1], fg: sg[2], sub: sg[3], w: 512, h: 140 }) });
           const edge = lam({ color: 0x444444 });
-          const board = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.2, 0.15), [edge, edge, edge, edge, face, edge]); board.position.set(0, 3.0, 2.15); g.add(board);
+          const board = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.2, 0.15), [edge, edge, edge, edge, face, edge]); board.position.set(0, 3.05, 2.3); g.add(board);
         }
         if (food) {
           for (let i = 0; i < 2; i++) {

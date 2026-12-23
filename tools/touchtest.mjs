@@ -1,11 +1,11 @@
 // Emulated iPad / iPhone check of the touch controls: node tools/touchtest.mjs
 import { chromium } from 'playwright-core';
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'], env: { ...process.env, VK_ICD_FILENAMES: '/usr/share/vulkan/icd.d/intel_icd.json' } });
 for (const [name, w, h] of [['ipad', 1180, 820], ['iphone', 844, 390]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto('http://localhost:5173/');
+  await page.goto(`http://localhost:${process.env.PORT ?? 5173}/?nointro`);
   await page.waitForFunction(() => window.__state?.ready, null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `shots/touch_${name}_menu.png` });

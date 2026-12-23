@@ -30,6 +30,14 @@ Licences were checked on the date shown. Re-check before any public release.
 
 Photos looked at as modelling reference only are listed in `reference/REFERENCES.md`. None are shipped in the game unless listed in the next section.
 
-## Imagery shipped in the game
+## Imagery shipped in the game (checked 2026-12-23)
 
-None yet.
+All from Poly Haven (https://polyhaven.com), licence CC0 1.0 (public domain, https://polyhaven.com/license). No credit is required; we give it anyway. Each was resized, packed or recoloured for the game (`public/art/`).
+
+- Skies: kloofendal_48d_partly_cloudy_puresky, wasteland_clouds_puresky, belfast_sunset_puresky
+- Leaves, rendered from the plant models: pachira_aquatica_01, calathea_orbifolia_01, anthurium_botany_01, fern_02, nettle_plant, grass_medium_01, weed_plant_02, periwinkle_plant, island_tree_01
+- Surfaces: forest_leaves_03, leafy_grass, red_dirt_mud_01, concrete_floor_worn_001, brown_mud_leaves_01, asphalt_02, white_plaster_02, clay_roof_tiles_02, worn_corrugated_iron, reed_roof_03, palm_tree_bark, bark_brown_02, weathered_brown_planks, rock_wall_09
+
+## Fonts shipped in the game (checked 2026-12-23)
+
+- Barlow Condensed and Kanit (Thai letters), SIL Open Font Licence 1.1. Licence texts: `public/fonts/OFL-Barlow.txt` and `public/fonts/OFL-Kanit.txt`.

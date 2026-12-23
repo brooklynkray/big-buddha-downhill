@@ -76,3 +76,11 @@ Living handover file. A new session should read this first, then `git log --onel
 - Low graphics only lowers resolution and turns shadows off; vegetation density is not yet scaled for Iris Xe.
 - Mapillary needs a token; KartaView unreachable. Street-level checks of landmarks still to do.
 - Commons rate limited after ~60 files; retry later for tuk tuks, shop fronts, elephant camps.
+
+## The V9 rebuild (2026-12-23)
+- Brooklyn found V8 "trashy and Roblox" and wanted a high quality look; they approved the new screenshots before release. Keep to this standard.
+- Look: `src/world/art.ts` (scans), `sky.ts` (light and haze per time of day, written into three's fog chunk BEFORE any material compiles, so a change of light reloads the page), `terrain.ts`, `road.ts`, `foliage.ts` + `vegetation.ts`, `facade.ts` (walls, windows and see-through shops in the shader), `core/post.ts`.
+- Models are sculpted offline as distance functions: `tools/sculpt/*.ts`, built with `tools/sculpt/all.sh [names]` into `public/art/models.bin/.json`, painted at run time by `src/models/sculpt.ts`.
+- Cost: `vegetation.ts` has full, far and speck versions of each tree, plus a simple copy that only casts shadows. `bundle.ts` merges still, plain coloured meshes. Touch devices get smaller shadow maps, 2x smoothing and fewer plants (`TOUCH` in sky.ts): about 175 MB of graphics memory against 280 MB on a laptop.
+- Riding: `game/bike.ts` (`arcade` is on for a person and off for the autopilot, so ride.mjs stays comparable with V8), `style.ts`, `fx.ts`, `chasecam.ts`, `hud.ts`.
+- Checks: set `PORT` for another dev server. `play.mjs` (real key presses), `finish.mjs` (results; blocks the leaderboard), `ride.mjs`, `touchtest.mjs`, `landmarks.mjs` (`PART=0/2` shares the work, `FROM=n`), `cost.mjs`, `memory.mjs`, `weigh.mjs`, `shots.mjs`. A blank canvas or 0 draw calls in a test usually means the NVIDIA card is out of memory: run on Intel (`GPU=intel`), two at a time.

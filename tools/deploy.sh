@@ -8,7 +8,7 @@ release=$(( $(cat RELEASE) + 1 ))
 grep -q "^## V$release " CHANGELOG.md || { echo "Add a '## V$release (date)' entry to CHANGELOG.md first"; exit 1; }
 echo "$release" > RELEASE
 git add RELEASE
-git commit -qm "Release V$release" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+git commit -qm "Release V$release" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 npm run build
 src_rev=$(git rev-parse --short HEAD)
 tmp=$(mktemp -d)

@@ -2,7 +2,7 @@
 
 <p align="center"><b>5.8 km. 360 m of drop. Five rivals, and traffic coming up the other side.</b></p>
 
-<p align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="docs/title.png" alt="The title screen, with the Big Buddha above the palm trees" width="100%"></a></p>
+<p align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="docs/title.jpg" alt="The title screen, with the Big Buddha above the jungle" width="100%"></a></p>
 
 <h3 align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/">▶ Play it now, free, in your browser</a></h3>
 
@@ -11,23 +11,31 @@
 
 An arcade downhill mountain bike race down the real road from the **Big Buddha in Phuket, Thailand, to Chalong**, built from real map and elevation data.
 
-| Off the start line | Past the rabbit cafe |
+| Through the jungle | Chalong at sunset |
 |---|---|
-| ![Six riders leaving the car park](docs/race.png) | ![The road down past the rabbit cafe](docs/rabbit-cafe.png) |
+| ![Riders on the jungle road by the elephant camp](docs/jungle.jpg) | ![Riders passing the shops of Chalong at sunset](docs/town.jpg) |
+| **Boost** | **Pick your rider** |
+| ![Boosting down the hill past a trail of coconuts](docs/boost.jpg) | ![The rider picker, with a pink rider on a teal bike](docs/rider.jpg) |
 
-> **This is a rough first version.** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops, though, are generic stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
+- **Ride it your way:** slide the bends, boost, jump, and pull tabletops, supermans and backflips for style points.
+- **Three times of day:** golden hour, midday sun and sunset.
+- **Six riders** to choose from, five rivals to beat, and an online leaderboard.
+- **A living road:** traffic, elephants, monks, joggers, soi dogs and 275 coconuts.
+
+> **What is real?** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops are stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
 
 ## How to play on an iPad or phone
 
 1. Open **https://brooklynkray.github.io/big-buddha-downhill/** in Safari (iPhone or iPad) or Chrome (Android).
 2. Optional but best: make it an app icon. On iPhone/iPad this only works in **Safari itself**: if the link opened inside WhatsApp, Instagram or another browser, choose **Open in Safari** first. Then tap **Share** (square with an up arrow; on newer iOS it may be under **⋯**), swipe up and tap **Add to Home Screen**. On Android, use Chrome's **⋮** menu, then **Add to Home screen** or **Install app**.
 3. **Turn the device sideways.**
-4. Tap **Ride**. On the menu you can also tap Mode, Music and Graphics to change them.
+4. Tap **Ride**. On the menu you can also tap Mode, Rider, Light, Music and Graphics to change them.
 5. Buttons on screen:
    - **Stick** (left thumb): push up to ride (you pedal, then tuck down by yourself once you're fast), push sideways to steer (a little or a lot), pull back to brake
    - **GO** (big green, right thumb): ride forward, if you'd rather steer with the stick and go with the other thumb
    - **BRAKE**: brake hard. You can slide your thumb across from GO.
-   - **BARGE**: shove a rider next to you
+   - **BOOST**: burn the orange ring around your speed for a burst
+   - **JUMP / TRICK**: hop on the ground, do a trick in the air, or barge a rider right beside you
    - **❚❚** (top): pause
 
 Tips:
@@ -35,8 +43,8 @@ Tips:
 - **Online leaderboard:** finish a full ride and post your time with a nickname (not your real name). Tap **Leaderboard** on the title menu to see the fastest riders.
 - Watch for **oncoming traffic** in the right-hand lane. Drivers slow down and hoot if you're in their way, but hitting one knocks you off.
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
-- It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail** and reload.
-- The first load downloads about 2 MB, so give it a few seconds on mobile data.
+- It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail**.
+- The first load downloads about 10 MB, so give it a few seconds on mobile data.
 
 ## How to play on a laptop or computer
 
@@ -47,8 +55,11 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 | Steer | A / D or ← → | Left stick |
 | Ride forward (pedals, then tucks by itself when fast) | W or ↑ | Stick up, RT or Ⓐ |
 | Brake | S or ↓ | Stick down, LT or Ⓑ |
-| Tuck only, to coast | Shift | Bumpers |
-| Barge | Space | Ⓧ |
+| Slide (lets go into boost) | Brake + steer at speed | The same |
+| Boost | Shift or E | Bumpers or Ⓨ |
+| Jump, or barge a rider right beside you | Space | Ⓧ |
+| Trick in the air: superman, tabletop (with a direction), backflip (with brake) | Space | Ⓧ |
+| Tuck only, to coast | C | |
 | Pause | Esc | Start |
 | Restart | R | Back |
 | Next music track / music on-off | N / M | |
@@ -56,7 +67,7 @@ Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Fi
 Tips:
 - Look for the wooden **SHORTCUT** sign at the big hairpin about 850 m down, and hit the wooden kickers for air. Land straight for a speed boost.
 - Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
-- If it stutters, choose **Graphics: Low detail** in the menu and reload the page.
+- If it stutters, choose **Graphics: Low detail** in the menu.
 
 ## What's new
 
@@ -71,7 +82,7 @@ The game itself is just files on GitHub Pages, which can't store anything. Score
 | Real | Not real yet |
 |---|---|
 | The road itself, its bends and its gradient (OpenStreetMap + Copernicus elevation data) | Shop fronts OpenStreetMap knows nothing about: these still get a generic Thai shop sign |
-| Where the landmarks are: Big Buddha car park, elephant camps, Tiger Park, ATV places, rabbit cafe, cafes, 7-Eleven and Mini Big C spots | What those places look like close up: lookalike blockouts, original signs, no real logos |
+| Where the landmarks are: Big Buddha car park, elephant camps, Tiger Park, ATV places, rabbit cafe, cafes, 7-Eleven and Mini Big C spots | What those places look like close up: lookalikes, original signs, no real logos |
 | About 60 more real roadside places at their mapped spots: the Chalong Bay viewpoint and other lookouts, the zipline, Mountain Breeze, Noi's, the reggae bar, Greek Kitchen and its flower mural, the art shops, pharmacies, laundries, food shops, guest houses and more. A building OpenStreetMap says is a pharmacy gets a pharmacy sign, and so on | Their real look: they're simple stalls and shop fronts with plain lettering (real names for independent places, generic signs for chains) |
 | Brown tourist signs on the way down, with true distances to Chalong and back up to the Big Buddha | |
 | The kind of life on the road: tourists walking and jogging up and down the hill, people in and out of the Chalong shops, visitors at the elephant camps, monks at the Big Buddha, and cars, pickups, tuk tuks, scooters and cyclists coming up on their own side (Thailand drives on the left) | Who and how many: the people and traffic are made up and placed by the game, not counted from anywhere |
@@ -105,12 +116,13 @@ Rebuild the map data (optional, needs Python and [uv](https://docs.astral.sh/uv/
 
 Publish to GitHub Pages: `npm run deploy` (builds, then pushes `dist/` to the `gh-pages` branch).
 
-Made with Three.js, Vite and TypeScript. Everything visual and audio (models, textures, two music tracks, sound) is made in code; see ASSETS.md.
+Made with Three.js, Vite and TypeScript. The bikes, riders, people, animals, vehicles and the Big Buddha are sculpted in code (`tools/sculpt`), and the music and sound are made in code too. Ground, bark, leaf and sky photographs are public domain scans from Poly Haven; see ASSETS.md and ATTRIBUTION.md.
 
 ## Credits and licences
 
 - Game code and original assets: [MIT Licence](LICENSE), © 2026 Brooklyn Kray.
 - Road, buildings and landmark positions: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database Licence.
 - Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Ground, bark, leaf and sky photographs: [Poly Haven](https://polyhaven.com), public domain (CC0). Fonts: Barlow and Kanit, SIL Open Font Licence 1.1.
 - Reference photos were used only to model by eye and are not included; see reference/REFERENCES.md.
 - Shop signs are original lookalikes. This game is not affiliated with any business, temple or attraction shown.

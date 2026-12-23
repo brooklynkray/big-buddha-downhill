@@ -1,11 +1,11 @@
 // Race layer: per-rider ground lookup (aware of shortcuts and kickers), rivals, collisions and bumping.
 import * as THREE from 'three';
-import { Bike, type Ground } from './bike';
-import { drive, type AiStyle } from './ai';
+import { Bike, TRICKS, type Ground } from './bike';
+import { curvature, drive, type AiStyle } from './ai';
 import type { Controls } from './input';
 import type { Route } from '../core/route';
 import type { Shortcut } from './track';
-import { buildRider, poseRider, type RiderModel, type RiderColours } from '../models/rider';
+import { buildRider, type RiderModel, type RiderColours } from '../models/rider';
 
 const V = new THREE.Vector3();
 
@@ -111,19 +111,22 @@ function pip(p: [number, number][], x: number, z: number) {
 // --------------------------------------------------------------------------- riders
 export interface Rider {
   name: string; bike: Bike; model: RiderModel; ground: ReturnType<typeof makeGround>;
-  ai?: AiStyle; cut?: Shortcut | null; cutP?: number; bumpCool: number; finished?: number; tuck: boolean;
+  ai?: AiStyle; cut?: Shortcut | null; cutP?: number; push?: number; bumpCool: number; finished?: number; tuck: boolean; anim: Anim;
 }
+/** Smoothed movement of the body and suspension. */
+export interface Anim { comp: number; cv: number; vy: number; crouch: number; air: number; tuck: number; steer: number; shift: number; trick: number; lean: number; slide: number }
+const still = (): Anim => ({ comp: 0, cv: 0, vy: 0, crouch: 0, air: 0, tuck: 0, steer: 0, shift: 0, trick: 0, lean: 0, slide: 0 });
 
-export const RIVALS: { name: string; colours: RiderColours; style: AiStyle }[] = [
-  { name: 'Nok', colours: { jersey: 0xe0218a, pants: 0x111111, helmet: 0xffffff, frame: 0x111111, accent: 0xe0218a }, style: { skill: 1.04, aggression: 0.8, lineOffset: -0.6, cornerSpeed: 9 } },
-  { name: 'Lek', colours: { jersey: 0x1e88e5, pants: 0x0d2b4a, helmet: 0x1e88e5, frame: 0xffffff, accent: 0xffd400 }, style: { skill: 1.0, aggression: 0.4, lineOffset: 0.5, cornerSpeed: 9 } },
-  { name: 'Dee', colours: { jersey: 0x2e7d32, pants: 0x333333, helmet: 0x111111, frame: 0x2e7d32, accent: 0xffffff }, style: { skill: 0.97, aggression: 0.7, lineOffset: 0.0, cornerSpeed: 9 } },
-  { name: 'Marcus', colours: { jersey: 0xffffff, pants: 0x222222, helmet: 0xd32f2f, frame: 0xd32f2f, accent: 0x111111 }, style: { skill: 0.94, aggression: 0.3, lineOffset: -0.9, cornerSpeed: 9 } },
-  { name: 'Ploy', colours: { jersey: 0x8e24aa, pants: 0x222222, helmet: 0xffc400, frame: 0x8e24aa, accent: 0xffc400 }, style: { skill: 0.9, aggression: 0.5, lineOffset: 0.9, cornerSpeed: 9 } },
+export const RIVALS: { name: string; colours: RiderColours; style: AiStyle; hair?: boolean }[] = [
+  { name: 'Nok', hair: true, colours: { jersey: 0xe0218a, pants: 0x111111, helmet: 0xffffff, frame: 0x111111, accent: 0xe0218a, name: 'Nok', number: 7 }, style: { skill: 1.04, aggression: 0.8, lineOffset: -0.6, cornerSpeed: 9 } },
+  { name: 'Lek', colours: { jersey: 0x1e88e5, pants: 0x0d2b4a, helmet: 0x1e88e5, frame: 0xffffff, accent: 0xffd400, name: 'Lek', number: 11 }, style: { skill: 1.0, aggression: 0.4, lineOffset: 0.5, cornerSpeed: 9 } },
+  { name: 'Dee', colours: { jersey: 0x2e7d32, pants: 0x333333, helmet: 0x111111, frame: 0x2e7d32, accent: 0xffffff, name: 'Dee', number: 23 }, style: { skill: 0.97, aggression: 0.7, lineOffset: 0.0, cornerSpeed: 9 } },
+  { name: 'Marcus', colours: { jersey: 0xffffff, pants: 0x222222, helmet: 0xd32f2f, frame: 0xd32f2f, accent: 0x111111, name: 'Marcus', number: 4 }, style: { skill: 0.94, aggression: 0.3, lineOffset: -0.9, cornerSpeed: 9 } },
+  { name: 'Ploy', hair: true, colours: { jersey: 0x8e24aa, pants: 0x222222, helmet: 0xffc400, frame: 0x8e24aa, accent: 0xffc400, name: 'Ploy', number: 88 }, style: { skill: 0.9, aggression: 0.5, lineOffset: 0.9, cornerSpeed: 9 } },
 ];
 
-export function makeRider(name: string, colours: RiderColours, route: Route, cuts: Shortcut[], height: (x: number, z: number) => number, ai?: AiStyle): Rider {
-  return { name, bike: new Bike(), model: buildRider(colours), ground: makeGround(route, cuts, height), ai, bumpCool: 0, tuck: false };
+export function makeRider(name: string, colours: RiderColours, route: Route, cuts: Shortcut[], height: (x: number, z: number) => number, ai?: AiStyle, o: { near?: boolean; ponytail?: boolean } = {}): Rider {
+  return { name, bike: new Bike(), model: buildRider(colours, o), ground: makeGround(route, cuts, height), ai, bumpCool: 0, tuck: false, anim: still() };
 }
 
 /** AI controls, including taking a shortcut when this rider likes them. */
@@ -148,6 +151,8 @@ export function aiControls(rd: Rider, route: Route, cuts: Shortcut[], leaderGap:
     return { steer: THREE.MathUtils.clamp(-err * 2.8, -1, 1), pedal: sp < 9 ? 1 : 0, brake: sp > 13 ? 0.6 : 0, tuck: false, bump: false, pause: false, restart: false, confirm: false };
   }
   const c = drive(b, route, style, avoid?.(b, style.lineOffset) ?? 0);
+  // rivals who have dropped back use their own boost on the straights, so the pack stays in the race
+  b.boost = Math.min(1, b.boost + 1 / 120 * 0.035); if (leaderGap < -18 && b.boost > 0.25 && Math.abs(curvature(route, b.s + 20)) < 0.012) rd.push = 1; if (b.boost < 0.03 || c.brake > 0) rd.push = 0; c.boost = !!rd.push;
   c.bump = st.aggression > 0.6 && Math.random() < 0.004;
   return c;
 }
@@ -182,10 +187,19 @@ export function riderContacts(riders: Rider[], controls: Controls[], dt: number,
   }
 }
 
-export function updateModel(r: Rider) {
-  const b = r.bike;
-  poseRider(r.model, b.yaw, b.lean, b.pitch, b.wheelSpin, b.pedalPhase, r.tuck);
-  r.model.root.position.copy(b.pos);
-  // crashed riders tip over
-  r.model.root.rotation.z = b.crashed > 0 ? Math.min(1.3, (1.6 - b.crashed) * 3) : 0;
+export function updateModel(r: Rider, dt = 1 / 60, cam?: THREE.Vector3) {
+  const b = r.bike, a = r.anim, p = r.model.pose, ease = (k: number) => 1 - Math.exp(-dt * k), sp = b.speed;
+  // suspension: a damped spring pushed by the ground coming up at the wheels
+  const vy = b.onGround ? THREE.MathUtils.clamp(b.vel.y, -12, 12) : a.vy, push = b.onGround ? (vy - a.vy) / Math.max(dt, 1 / 240) : -12; a.vy = b.onGround ? vy : b.vel.y;
+  const rough = b.onGround ? (Math.random() - 0.5) * (6 + b.offRoad * 60) * Math.min(1, sp / 14) : 0;
+  for (let i = 0; i < 2; i++) { const h = dt / 2; a.cv += (THREE.MathUtils.clamp(push * 0.35, -20, 60) + rough - a.comp * 420 - a.cv * 24) * h; a.comp += a.cv * h; } a.comp = THREE.MathUtils.clamp(a.comp, -0.025, 0.13);
+  const inTrick = b.trick, u = inTrick ? inTrick.t / inTrick.dur : 0, hold = inTrick ? THREE.MathUtils.smoothstep(u, 0, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.72, 1)) : 0;
+  a.trick = inTrick ? hold : 0; const steerNow = -b.yaw; void steerNow;
+  a.crouch += ((b.onGround ? Math.min(1, a.comp * 9 + b.offRoad * 0.35 + (b.drift ? 0.45 : 0)) : 0.25) - a.crouch) * ease(9); a.air += ((b.onGround ? 0 : 1) - a.air) * ease(8); a.tuck += ((r.tuck && b.onGround && !b.drift ? 1 : 0) - a.tuck) * ease(5);
+  a.lean += (b.lean * (b.onGround ? 1.25 : 0.6) + b.drift * 0.18 - a.lean) * ease(10); a.shift += (THREE.MathUtils.clamp(-b.lean * 0.9, -1, 1) - a.shift) * ease(7);
+  const slip = Math.atan2(b.vel.x * b.right.x + b.vel.z * b.right.z, Math.max(3, b.vel.x * b.fwd.x + b.vel.z * b.fwd.z)); a.steer += (THREE.MathUtils.clamp(b.lean * 0.55 / (1 + sp * 0.06) + slip * 0.9, -0.5, 0.5) - a.steer) * ease(10);
+  p.yaw = b.yaw; p.lean = a.lean; p.pitch = b.pitch; p.spin = b.wheelSpin; p.pedal = b.pedalPhase; p.tuck = a.tuck; p.steer = a.steer; p.crouch = a.crouch; p.air = a.air; p.comp = Math.max(-0.02, a.comp); p.shift = a.shift; p.look = -a.lean * 0.35;
+  p.trickKind = inTrick ? TRICKS[inTrick.kind].id : 0; p.trick = a.trick; p.roll = inTrick?.kind === 'table' ? hold * 1.0 : 0; p.flip = inTrick?.kind === 'flip' ? -THREE.MathUtils.smootherstep(u, 0, 1) * Math.PI * 2 : 0;
+  const d = cam ? cam.distanceTo(b.pos) : 0; r.model.setLod(d < 13); r.model.apply(); r.model.root.position.copy(b.pos);
+  r.model.root.rotation.z = b.crashed > 0 ? Math.min(1.35, (1.6 - b.crashed) * 4) * Math.min(1, b.crashed * 3) : 0; // crashed riders tip over, then get back up
 }

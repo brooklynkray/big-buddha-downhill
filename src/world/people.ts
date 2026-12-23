@@ -16,11 +16,13 @@ const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
 export class Crowd {
   readonly group = new THREE.Group();
   private people: Person[] = [];
+  /** two meshes per outfit: full detail close to the camera, simple further away */
   private meshes: THREE.InstancedMesh[] = [];
   private walk: THREE.InstancedBufferAttribute[] = [];
+  private used: number[] = [];
   private height: (x: number, z: number) => number;
   private blocked: (x: number, z: number) => boolean;
-  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1); private zero = new THREE.Vector3(0, 0, 0);
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
   private up = new THREE.Vector3(0, 1, 0);
 
   constructor(o: {
@@ -121,19 +123,16 @@ export class Crowd {
     plan.forEach((p, i) => { const l = byOutfit.get(p.outfit) ?? []; l.push(i); byOutfit.set(p.outfit, l); });
     for (const outfit of outfits) {
       const idx = byOutfit.get(outfit); if (!idx) continue;
-      const geo = personGeometry(outfit);
-      const walk = new THREE.InstancedBufferAttribute(new Float32Array(idx.length * 2), 2);
-      geo.setAttribute('aWalk', walk);
-      const mesh = new THREE.InstancedMesh(geo, PERSON_MAT, idx.length);
-      mesh.castShadow = true; mesh.frustumCulled = false;
-      const mi = this.meshes.length; this.meshes.push(mesh); this.walk.push(walk); this.group.add(mesh);
+      const mi = this.meshes.length;
+      for (const lod of [0, 1] as const) {
+        const n = lod ? idx.length : Math.min(idx.length, 14), geo = personGeometry(outfit, lod), walk = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); geo.setAttribute('aWalk', walk);
+        const mesh = new THREE.InstancedMesh(geo, PERSON_MAT, n); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; this.meshes.push(mesh); this.walk.push(walk); this.used.push(0); this.group.add(mesh);
+      }
       idx.forEach((pi, slot) => {
         const pl = plan[pi], s0 = pl.path[0];
         this.people.push({ mesh: mi, slot, x: s0.x, z: s0.z, yaw: s0.face ?? rnd() * 6.28, speed: pl.speed, path: pl.path, i: 0, wait: rnd() * 3, phase: rnd() * 6.28, hidden: false, dodge: 0 });
       });
     }
-    for (const p of this.people) this.place(p, 0);
-    this.meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
   }
 
   get count() { return this.people.length; }
@@ -141,7 +140,7 @@ export class Crowd {
   /** Animate people near `focus`; anyone a bike is about to hit steps out of the way. */
   update(dt: number, focus: THREE.Vector3, bikes: { pos: THREE.Vector3; speed: number }[]) {
     PERSON_TIME.value += dt;
-    const dirty = new Set<number>();
+    this.used.fill(0);
     for (const p of this.people) {
       if (Math.abs(p.x - focus.x) > 260 || Math.abs(p.z - focus.z) > 260) continue;
       let walking = 0;
@@ -166,17 +165,15 @@ export class Crowd {
           walking = p.speed / 1.3; // >1.5 means running: faster legs, bigger swing
         }
       }
-      this.walk[p.mesh].setXY(p.slot, p.phase, walking);
-      this.place(p, walking);
-      dirty.add(p.mesh);
+      if (!p.hidden) this.place(p, walking, focus);
     }
-    for (const i of dirty) { this.meshes[i].instanceMatrix.needsUpdate = true; this.walk[i].needsUpdate = true; }
+    this.meshes.forEach((m, i) => { m.count = this.used[i]; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; this.walk[i].needsUpdate = true; } });
   }
 
-  private place(p: Person, _walking: number) {
-    this.p.set(p.x, this.height(p.x, p.z), p.z);
-    this.m.compose(this.p, this.q.setFromAxisAngle(this.up, p.yaw), p.hidden ? this.zero : this.one);
-    this.meshes[p.mesh].setMatrixAt(p.slot, this.m);
+  private place(p: Person, walking: number, focus: THREE.Vector3) {
+    const d = Math.hypot(p.x - focus.x, p.z - focus.z); let k = p.mesh + (d < 26 ? 0 : 1); if (k === p.mesh && this.used[k] >= this.meshes[k].instanceMatrix.count) k++;
+    const i = this.used[k]++, tall = 0.94 + (p.phase / 6.28) * 0.12; this.p.set(p.x, this.height(p.x, p.z), p.z); this.one.set(tall, tall, tall);
+    this.m.compose(this.p, this.q.setFromAxisAngle(this.up, p.yaw), this.one); this.meshes[k].setMatrixAt(i, this.m); this.walk[k].setXY(i, p.phase, walking);
   }
 }
 

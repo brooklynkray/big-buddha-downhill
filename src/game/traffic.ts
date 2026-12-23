@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Route } from '../core/route';
 import type { Bike } from './bike';
 import { curvature } from './ai';
-import { carGeometry, pickupGeometry, tukTukGeometry, scooterGeometry, VEHICLE_MAT } from '../models/vehicles';
+import { carGeometry, hatchGeometry, vanGeometry, pickupGeometry, tukTukGeometry, scooterGeometry, VEHICLE_MAT } from '../models/vehicles';
 import { buildRider, poseRider, type RiderModel } from '../models/rider';
 
 type Kind = 'car' | 'pickup' | 'tuk' | 'scooter' | 'cyclist';
@@ -19,18 +19,20 @@ const SIZE: Record<Kind, [number, number]> = { car: [2.15, 0.88], pickup: [2.55,
 export class Traffic {
   readonly group = new THREE.Group();
   readonly list: Vehicle[] = [];
-  private geos: Record<'car' | 'pickup' | 'tuk' | 'scooter', THREE.BufferGeometry[]>;
+  private geos: Record<'car' | 'pickup' | 'tuk' | 'scooter', (() => THREE.BufferGeometry)[][]>;
   private spawnT = 0; private downT = 4; private cycleT = 8;
   onHorn?: (v: Vehicle) => void;
+  onNear?: (v: Vehicle, gap: number) => void; private side = new WeakMap<Vehicle, number>();
   impacts = 0; // hits harder than 3 m/s, for the headless tests
 
   constructor(private route: Route, private roadY = (s: number) => route.pointAt(s).y) {
+    const made = new Map<string, THREE.BufferGeometry>(); let id = 0; const pair = (f: (l: 0 | 1) => THREE.BufferGeometry) => { const k = id++; return ([0, 1] as const).map((l) => () => made.get(`${k}.${l}`) ?? (made.set(`${k}.${l}`, f(l)), made.get(`${k}.${l}`)!)); };
     this.geos = {
-      car: [0xf2f2f2, 0xb8bcc2, 0x1c1c1c, 0xb3202a, 0x1f4e8c, 0x8a8f96].map((c) => carGeometry(c)),
-      pickup: [0xf5f5f5, 0x6d7278, 0x1d2c4d, 0x9e2a2b].map((c) => pickupGeometry(c)),
-      tuk: [[0xd32f2f, 0xffd400], [0x1e88e5, 0xffffff], [0x9ccc2c, 0x111111], [0xffc107, 0xd32f2f]].map(([a, b]) => tukTukGeometry(a, b)),
+      car: [0xf2f2f2, 0x1c1c1c, 0xb3202a, 0x8a8f96].map((c) => pair((l) => carGeometry(c, l))).concat([0xf2f2f2, 0xd8b23a, 0x1f4e8c].map((c) => pair((l) => hatchGeometry(c, l))), [0xf5f5f5, 0xb8bcc2].map((c) => pair((l) => vanGeometry(c, l)))),
+      pickup: [0xf5f5f5, 0x6d7278, 0x1d2c4d, 0x9e2a2b].map((c) => pair((l) => pickupGeometry(c, l))),
+      tuk: [[0xd32f2f, 0xffd400], [0x1e88e5, 0xffffff], [0x9ccc2c, 0x111111], [0xffc107, 0xd32f2f]].map(([a, b]) => pair((l) => tukTukGeometry(a, b, l))),
       scooter: [[0xd32f2f, 0x2a9d8f, 0xffffff], [0x111111, 0xf4a261, null], [0xffffff, 0x5bc0eb, 0xd32f2f], [0x1e88e5, 0xeeeeee, 0x111111], [0xff8fab, 0x6a4c93, 0xffffff]]
-        .map(([c, sh, h]) => scooterGeometry(c as number, sh as number, h as number | null)),
+        .map(([c, sh, h]) => pair((l) => scooterGeometry(c as number, sh as number, h as number | null, undefined, l))),
     };
   }
 
@@ -40,11 +42,10 @@ export class Traffic {
     let obj: THREE.Object3D, rider: RiderModel | undefined;
     if (kind === 'cyclist') {
       const shirts = [0xffffff, 0xffd23f, 0x2a9d8f, 0xd64545];
-      rider = buildRider({ jersey: shirts[Math.floor(Math.random() * shirts.length)], pants: 0x222222, helmet: 0xeeeeee, frame: 0x555555, accent: 0x333333 });
+      rider = buildRider({ jersey: shirts[Math.floor(Math.random() * shirts.length)], pants: 0x222222, helmet: 0xeeeeee, frame: 0x3a6a8a, accent: 0xf2f2f2, number: 1 + Math.floor(Math.random() * 98) }); rider.setLod(false);
       obj = rider.root;
     } else {
-      const g = this.geos[kind]; obj = new THREE.Mesh(g[Math.floor(Math.random() * g.length)], VEHICLE_MAT);
-      obj.castShadow = true;
+      const g = this.geos[kind]; const p = g[Math.floor(Math.random() * g.length)], lod = new THREE.LOD(); p.forEach((f, i) => { const m = new THREE.Mesh(f(), VEHICLE_MAT); m.castShadow = m.receiveShadow = true; lod.addLevel(m, i * 38); }); obj = lod;
     }
     const [hl, hw] = SIZE[kind];
     const v: Vehicle = { kind, obj, rider, s, lat, lane: lat, dir, v: cruise, cruise, hl, hw, horn: 0, spin: 0, heading: new THREE.Vector3() };
@@ -110,8 +111,15 @@ export class Traffic {
       v.s += v.dir * v.v * dt;
       v.spin += v.v * dt / 0.36;
       const gone = playerS - v.s > 90 || v.s < 120 || v.s > R.length - 4 || v.s - playerS > 600;
-      if (gone) { this.group.remove(v.obj); this.list.splice(i, 1); continue; }
+      if (gone) { v.rider?.dispose(); this.group.remove(v.obj); this.list.splice(i, 1); continue; }
       this.pose(v);
+      // a close shave: the player went past it fast with next to no gap
+      const o = v.obj.position, dx = player.pos.x - o.x, dz = player.pos.z - o.z, along = dx * v.heading.x + dz * v.heading.z, was = this.side.get(v);
+      if (was !== undefined && Math.sign(was) !== Math.sign(along) && Math.abs(along) < 6) {
+        const gap = Math.abs(dx * v.heading.z - dz * v.heading.x) - v.hw - 0.35, rel = Math.hypot(player.vel.x - v.heading.x * v.v, player.vel.z - v.heading.z * v.v);
+        if (gap > 0 && gap < 1.25 && rel > 9 && player.crashed <= 0) this.onNear?.(v, gap);
+      }
+      this.side.set(v, along);
     }
   }
 

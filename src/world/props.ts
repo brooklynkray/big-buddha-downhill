@@ -1,6 +1,8 @@
 // Roadside furniture: concrete power poles with sagging cable bundles, chevrons, guard rails,
 // parked scooters, spirit houses, walls. Placement follows the route and the land-use map.
 import * as THREE from 'three';
+import { LodSet } from './lodset';
+import { parkedScooterGeometry, VEHICLE_MAT } from '../models/vehicles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Route } from '../core/route';
 import type { LanduseMap } from './landuse';
@@ -26,19 +28,6 @@ export function poleGeometry(transformer: boolean): THREE.BufferGeometry {
     parts.push(colour(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 8).translate(0.45, 6.4, 0), 0x8d9294));
     parts.push(colour(new THREE.BoxGeometry(0.9, 0.08, 0.6).translate(0.3, 5.9, 0), 0x6d7274));
   }
-  return mergeGeometries(parts)!;
-}
-
-function scooterGeometry(c: number): THREE.BufferGeometry {
-  const parts = [
-    colour(new THREE.TorusGeometry(0.22, 0.07, 5, 10).rotateY(Math.PI / 2).translate(0, 0.29, 0.55), 0x151515),
-    colour(new THREE.TorusGeometry(0.22, 0.07, 5, 10).rotateY(Math.PI / 2).translate(0, 0.29, -0.55), 0x151515),
-    colour(new THREE.BoxGeometry(0.34, 0.35, 0.9).translate(0, 0.55, -0.2), c),
-    colour(new THREE.BoxGeometry(0.3, 0.12, 0.7).translate(0, 0.78, -0.25), 0x222222),
-    colour(new THREE.BoxGeometry(0.3, 0.75, 0.16).translate(0, 0.65, 0.42).rotateX(-0.25), c),
-    colour(new THREE.BoxGeometry(0.62, 0.05, 0.05).translate(0, 1.05, 0.5), 0x333333),
-    colour(new THREE.BoxGeometry(0.16, 0.1, 0.05).translate(0, 0.95, 0.6), 0xfff6c0),
-  ];
   return mergeGeometries(parts)!;
 }
 
@@ -220,7 +209,7 @@ export function buildProps(route: Route, lu: LanduseMap, height: (x: number, z: 
     }
     void t;
   }
-  scootCols.forEach((c, i) => addInst(scooterGeometry(c), scootMats[i]));
+  scootCols.forEach((c, i) => group.add(new LodSet(parkedScooterGeometry(c, 0), parkedScooterGeometry(c, 1), VEHICLE_MAT, scootMats[i], 22, 220).group));
   addInst(spiritHouseGeometry(), spirit);
   return { group, rails, poles };
 }

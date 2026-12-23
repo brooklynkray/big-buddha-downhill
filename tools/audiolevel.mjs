@@ -1,6 +1,6 @@
 // Record the game's audio output level per second after the first key press: node tools/audiolevel.mjs [url]
 import { chromium } from 'playwright-core';
-const url = process.argv[2] ?? 'http://localhost:5173/';
+const url = process.argv[2] ?? `http://localhost:${process.env.PORT ?? 5173}/`;
 const b = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('err', e.message));
