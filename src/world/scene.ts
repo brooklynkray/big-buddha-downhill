@@ -81,7 +81,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
 
   const G = (x: number, z: number) => groundHeight(data, x, z);
   scene.add(buildRaceRoad(route, G, roadMaterial(route.width / 2, 4330)));
-  const sideMat = new THREE.MeshStandardMaterial({ map: art.map.asphalt, normalMap: art.nor.asphalt, color: 0xcfc8bc, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1 });
+  const sideMat = new THREE.MeshStandardMaterial({ map: art.map.asphalt, normalMap: art.nor.asphalt, color: new THREE.Color(1.75, 1.68, 1.56), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1 });
   const dirtMat = new THREE.MeshStandardMaterial({ map: art.map.concrete, normalMap: art.nor.concrete, color: 0xb8794a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
   scene.add(buildSideRoads(data.world.roads, G, roadWidth, sideMat, dirtMat));
 
