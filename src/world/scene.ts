@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { type GameData, groundHeight } from '../core/data';
 import { Route } from '../core/route';
-import { buildTerrain } from './terrain';
-import { buildRoadRibbon, buildSideRoads } from './road';
-import { buildSky, buildLights, HORIZON } from './sky';
+import { buildTerrain, groundMaterial, type GroundMix } from './terrain';
+import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadMaterial } from './road';
+import { buildSky, buildLights, aimSun, light, TIME } from './sky';
+import { art } from './art';
+import { upgradeMaterials } from './materials';
 import { LanduseMap, LU, roadWidth } from './landuse';
-import { asphalt, groundDetail } from './textures';
 import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
 import { buildBuildings, type BuildingInfo } from './buildings';
@@ -17,21 +18,13 @@ import { findShortcuts, carveShortcuts, placeKickers, kickerMeshes, kickerHeight
 
 export interface World {
   scene: THREE.Scene; route: Route; sun: THREE.DirectionalLight; landuse: LanduseMap; buildings: BuildingInfo[]; props: PropsResult; landmarks: Placed[]; shortcuts: Shortcut[]; kickers: Kicker[]; places: { cat: string; name: string; s: number; pos: THREE.Vector3 }[]; placeFootprints: [number, number][][]; height(x: number, z: number): number;
-  update(dt: number, camera: THREE.Camera, focus: THREE.Vector3): void;
+  update(dt: number, camera: THREE.PerspectiveCamera, focus: THREE.Vector3): void;
 }
 
-const C = (h: number) => new THREE.Color(h);
-const PAL = {
-  jungle: C(0x3b6a29), jungleDark: C(0x274d1c), farm: C(0x557d34), grass: C(0x7d9a45), resid: C(0x8d8661),
-  bare: C(0xb0663b), verge: C(0x9c7c50), concrete: C(0x8e8b82), water: C(0x3a7d8f), sand: C(0xd8c79b), rock: C(0x8a6d4f),
-};
-
-export function buildWorld(data: GameData, opts: { density?: number } = {}): World {
+export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: { high: boolean }): World {
   const scene = new THREE.Scene();
-  scene.background = HORIZON.clone();
-  scene.fog = new THREE.Fog(HORIZON.clone(), 180, 4200);
-  buildSky(scene);
-  const { sun } = buildLights(scene);
+  buildSky(scene, renderer);
+  const { sun } = buildLights(scene, opts.high);
 
   prepareTerrain(data);
   const route = new Route(data.route);
@@ -40,7 +33,6 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   carveShortcuts(data, lu, shortcuts);
   console.log('shortcuts', shortcuts.map((c) => `${Math.round(c.a)}-${Math.round(c.b)} (${Math.round(c.route.length)} m)`).join(', '));
   const near = data.near.layer;
-  const tmp = new THREE.Color();
 
   // town mask on a 20 m grid: which ground near the road is in Chalong (concrete forecourts, not lawns)
   const TM = 20, tmW = Math.ceil((near.nx * near.cell) / TM) + 1, tmH = Math.ceil((near.nz * near.cell) / TM) + 1;
@@ -51,52 +43,39 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
     if (route.project(new THREE.Vector3(x, 0, z)).s > 4330) townMask[j * tmW + i] = 1;
   }
   const inTown = (x: number, z: number) => townMask[Math.round((z - near.z0) / TM) * tmW + Math.round((x - near.x0) / TM)] === 1;
-  const FORECOURT = C(0xb7b1a5), FORECOURT2 = C(0x9d978b);
-  const colourNear = (x: number, y: number, z: number, slope: number, out: THREE.Color) => {
-    const n = fbm(x / 40, z / 40);
-    const code = lu.at(x, z);
-    if (code !== LU.mainRoad && inTown(x, z) && lu.distToRoad(x, z) < 24 && code !== LU.water) {
-      // poured-concrete forecourts and pavement in front of the shops, patched and stained
-      out.copy(FORECOURT).lerp(FORECOURT2, fbm(x / 6, z / 6) * 0.8);
-      if (lu.distToRoad(x, z) > 18) out.lerp(PAL.grass, (lu.distToRoad(x, z) - 18) / 6 * 0.6);
-      return;
-    }
+  // what the ground is made of: [grass, laterite, concrete, damp mud], the rest is leaf litter
+  const set = (o: GroundMix, a: number, b: number, c: number, d: number) => { o.w[0] = a; o.w[1] = b; o.w[2] = c; o.w[3] = d; };
+  const mixNear = (x: number, y: number, z: number, slope: number, o: GroundMix) => {
+    const n = fbm(x / 40, z / 40), f = fbm(x / 9, z / 9), code = lu.at(x, z), dr = lu.distToRoad(x, z);
+    if (code !== LU.mainRoad && code !== LU.water && dr < 24 && inTown(x, z)) { const g = dr > 15 ? Math.min(1, (dr - 15) / 7) * 0.7 : 0; set(o, g, 0.08 * f, 1 - g - 0.08, 0); o.tint.setScalar(0.82 + f * 0.25); return; }
     switch (code) {
-      case LU.residential: out.copy(PAL.resid).lerp(PAL.grass, n * 0.6); break;
-      case LU.farm: out.copy(PAL.farm).lerp(PAL.grass, n * 0.4); break;
-      case LU.grass: out.copy(PAL.grass).lerp(PAL.farm, n * 0.5); break;
-      case LU.water: out.copy(PAL.water); break;
-      case LU.bare: out.copy(PAL.bare).lerp(PAL.verge, n * 0.5); break;
-      case LU.verge: out.copy(PAL.verge).lerp(PAL.bare, n * 0.6).lerp(PAL.grass, fbm(x / 7, z / 7) * 0.5); break;
-      case LU.mainRoad: case LU.sideRoad: case LU.parking: case LU.building: out.copy(PAL.concrete).lerp(PAL.verge, 0.4); break;
-      default: out.copy(PAL.jungle).lerp(PAL.jungleDark, n);
+      case LU.residential: set(o, 0.35 + n * 0.4, 0.2 * f, 0.2 * (1 - n), 0.2); break;
+      case LU.farm: set(o, 0.45 + n * 0.3, 0.15, 0, 0.3); break;
+      case LU.grass: set(o, 0.9, 0.05, 0, 0.05); break;
+      case LU.bare: set(o, 0.1 * f, 0.85, 0, 0.05); break;
+      case LU.verge: set(o, 0.25 + 0.5 * n, 0.55 * (1 - n), 0, 0.2); break;
+      case LU.mainRoad: case LU.sideRoad: set(o, 0.1, 0.6, 0.2, 0.1); break;
+      case LU.parking: case LU.building: set(o, 0, 0.1, 0.9, 0); break;
+      default: { const v = Math.max(0, 1 - dr / 26); set(o, v * 0.45 * n + 0.1 * f, v * 0.25 * (1 - n), 0, 0.25 + 0.3 * f); o.tint.setScalar(0.92 - 0.25 * n * (1 - v)); if (dr > 70) o.tint.setRGB(0.62, 0.95, 0.42); }
     }
-    if (y < 0.8) out.copy(PAL.water); else if (y < 2.5 && code === LU.jungle) out.lerp(PAL.sand, 0.6);
-    if (slope > 0.7) out.lerp(tmp.copy(PAL.rock), Math.min(0.7, (slope - 0.7) * 1.5));
+    if (y < 2.5) { set(o, 0, 0.35, 0.65, 0); o.tint.setRGB(1.1, 1.0, 0.8); }
+    if (slope > 0.75) { const k = Math.min(0.75, (slope - 0.75) * 1.6); for (let i = 0; i < 4; i++) o.w[i] *= 1 - k; o.w[1] += k * 0.7; }
   };
-  const colourFar = (x: number, y: number, z: number, slope: number, out: THREE.Color) => {
+  const mixFar = (x: number, y: number, z: number, _s: number, o: GroundMix) => {
     const n = fbm(x / 120, z / 120);
-    if (y < 0.8) out.copy(PAL.water);
-    else if (y < 3) out.copy(PAL.sand);
-    else if (y < 25) out.copy(PAL.resid).lerp(PAL.farm, n); // lowland: towns and plantations
-    else out.copy(PAL.jungle).lerp(PAL.jungleDark, n);
-    if (slope > 0.8) out.lerp(PAL.rock, 0.3);
+    if (y < 3) { set(o, 0, 0.3, 0.7, 0); o.tint.setRGB(1.1, 1.0, 0.8); } else if (y < 25) { set(o, 0.35 + n * 0.3, 0.05, 0.3 * (1 - n), 0.1); o.tint.setRGB(0.9, 0.95, 0.75); } else { set(o, 0.15 * n, 0, 0, 0); o.tint.setRGB(0.55, 0.92, 0.36); }
   };
-  const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: groundDetail() });
-  scene.add(buildTerrain(data.near, { color: colourNear, material: terrainMat }));
+  scene.add(buildTerrain(data.near, { mix: mixNear, material: groundMaterial() }));
   scene.add(buildTerrain(data.far, {
-    color: colourFar, material: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    mix: mixFar, material: groundMaterial(true),
     hole: { x0: near.x0 + 40, z0: near.z0 + 40, x1: near.x0 + (near.nx - 1) * near.cell - 40, z1: near.z0 + (near.nz - 1) * near.cell - 40, drop: 25 },
   }));
 
-  const roadMat = new THREE.MeshLambertMaterial({ map: asphalt() });
-  roadMat.polygonOffset = true; roadMat.polygonOffsetFactor = -2;
-  scene.add(buildRoadRibbon(route, route.width, 0.06, 2, roadMat));
-  const sideMat = new THREE.MeshLambertMaterial({ map: asphalt(), color: 0xe8e4dc });
-  sideMat.polygonOffset = true; sideMat.polygonOffsetFactor = -1;
-  const dirtMat = new THREE.MeshLambertMaterial({ color: 0xa07850, map: groundDetail() });
-  dirtMat.polygonOffset = true; dirtMat.polygonOffsetFactor = -1;
-  scene.add(buildSideRoads(data.world.roads, (x, z) => groundHeight(data, x, z), roadWidth, sideMat, dirtMat));
+  const G = (x: number, z: number) => groundHeight(data, x, z);
+  scene.add(buildRaceRoad(route, G, roadMaterial(route.width / 2, 4330)));
+  const sideMat = new THREE.MeshStandardMaterial({ map: art.map.asphalt, normalMap: art.nor.asphalt, color: 0xcfc8bc, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1 });
+  const dirtMat = new THREE.MeshStandardMaterial({ map: art.map.concrete, normalMap: art.nor.concrete, color: 0xb8794a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+  scene.add(buildSideRoads(data.world.roads, G, roadWidth, sideMat, dirtMat));
 
   for (const c of shortcuts) {
     scene.add(buildRoadRibbon(c.route, c.route.width, 0.08, 2, dirtMat));
@@ -111,9 +90,10 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   const kickers = placeKickers(route, shortcuts, (x, z) => groundHeight(data, x, z));
   scene.add(kickerMeshes(kickers, (x, z) => groundHeight(data, x, z)));
   const roadY = (x: number, z: number) => { const pr = route.project(new THREE.Vector3(x, 0, z)); return route.pointAt(pr.s).y; };
-  const veg = buildVegetation(lu, (x, z) => groundHeight(data, x, z), roadY, { density: opts.density ?? 1 });
-  scene.add(veg);
-  console.log('vegetation instances', veg.userData.count);
+  const bbl = data.world.landmarks.find((l) => l.kind === 'big_buddha');
+  const veg = buildVegetation(lu, route, G, roadY, { density: opts.high ? 1 : 0.45, high: opts.high, keepClear: (x, z) => !!bbl && Math.hypot(x - bbl.x, z - bbl.z) < 48 });
+  scene.add(veg.group);
+  console.log('vegetation instances', veg.count);
 
   const pois = data.world.pois ?? [];
   const tagged = poiBuildingSigns(pois, data.world.buildings);
@@ -132,17 +112,24 @@ export function buildWorld(data: GameData, opts: { density?: number } = {}): Wor
   const props = buildProps(route, lu, (x, z) => groundHeight(data, x, z), { townFrom: 4300 });
   scene.add(props.group);
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshPhongMaterial({ color: 0x2c7a93, shininess: 80, specular: 0x88aacc }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), seaMaterial());
   water.rotation.x = -Math.PI / 2; water.position.y = 0.4;
   scene.add(water);
+  upgradeMaterials(scene);
 
   return {
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
-    update(_dt, _camera, focus) {
-      sun.position.set(focus.x - 300 * -0.45 * -1, focus.y + 400, focus.z + 300);
-      sun.position.copy(focus).add(new THREE.Vector3(-0.45, 0.62, 0.64).multiplyScalar(400));
-      sun.target.position.copy(focus);
-    },
+    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); },
   };
+}
+
+/** The Andaman Sea: slow swell ripples and a long sun glitter. */
+function seaMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0x0f4a58, roughness: 0.16, metalness: 0.1 });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uT = TIME; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = position.xy;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT; varying vec2 vS;').replace('#include <normal_fragment_maps>', `vec2 w = vec2(sin(vS.x * .11 + uT * .7 + sin(vS.y * .07)) + sin(vS.x * .31 - vS.y * .23 + uT), cos(vS.y * .13 + uT * .6 + sin(vS.x * .05)) + sin(vS.y * .37 + vS.x * .19 - uT * 1.2)); normal = normalize((viewMatrix * vec4(normalize(vec3(w.x * .05, 1., w.y * .05)), 0.)).xyz);`);
+  };
+  void light; return m;
 }

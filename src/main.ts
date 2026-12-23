@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
+import { loadArt, type TimeOfDay } from './world/art';
+import { chooseLight, LIGHTS } from './world/sky';
+import { upgradeMaterials } from './world/materials';
+import { Post } from './core/post';
 import { FlyCam } from './core/flycam';
 import { readControls, readNav, debugPads, type Controls } from './game/input';
 import { touch } from './game/touch';
@@ -20,33 +24,36 @@ import { leaderboardOn, submitScore, fetchBoard, getName, setName, cleanName, na
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.NoToneMapping; // the finishing pass does the film look
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.info.autoReset = false;
 
 // ---- settings (remembered)
 const settings = {
   // everyone starts on High detail (Brooklyn's call); Low stays in the menu for slow devices
   quality: (localStorage.getItem('bbd-quality') ?? (params.get('q') ?? 'high')) as 'high' | 'low',
   rivals: localStorage.getItem('bbd-rivals') !== '0',
+  time: ((params.get('time') ?? localStorage.getItem('bbd-time')) || 'golden') as TimeOfDay,
   track: Number(localStorage.getItem('bbd-track') ?? 0),
   music: localStorage.getItem('bbd-muted') !== '1',
 };
+if (!(settings.time in LIGHTS)) settings.time = 'golden';
 const saveSettings = () => {
+  localStorage.setItem('bbd-time', settings.time);
   localStorage.setItem('bbd-quality', settings.quality); localStorage.setItem('bbd-rivals', settings.rivals ? '1' : '0');
   localStorage.setItem('bbd-track', String(settings.track)); localStorage.setItem('bbd-muted', settings.music ? '0' : '1');
 };
-function applyQuality() {
-  renderer.setPixelRatio(settings.quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.8);
-  renderer.shadowMap.enabled = settings.quality === 'high';
-  scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
-}
+// sharpness follows the frame rate: a slow phone quietly draws fewer pixels instead of stuttering
+let sharp = 1;
+function applyQuality() { renderer.setPixelRatio((settings.quality === 'high' ? Math.min(devicePixelRatio, 1.75) : Math.min(devicePixelRatio, 1) * 0.85) * sharp); }
 
 const loadedQuality = settings.quality;
-const data = await loadGameData();
-const world = buildWorld(data, { density: settings.quality === 'low' ? 0.5 : 1 });
+chooseLight(settings.time);
+const [data] = await Promise.all([loadGameData(), loadArt(settings.time)]);
+const world = buildWorld(data, renderer, { high: settings.quality === 'high' });
+const post = new Post(renderer, settings.quality === 'high' ? 4 : 0);
 const { scene, route } = world;
 const camera = new THREE.PerspectiveCamera(68, 1, 0.3, 14000);
 applyQuality();
@@ -74,6 +81,7 @@ scene.add(traffic.group);
 traffic.onHorn = (v) => { const d = v.obj.position.distanceTo(player.bike.pos); audio?.sfx.horn(v.kind === 'scooter' ? 1.5 : v.kind === 'tuk' ? 1.2 : 1, Math.max(0.15, 1 - d / 40)); };
 const coconuts = new Coconuts(route, world.shortcuts, roadY);
 scene.add(coconuts.mesh);
+upgradeMaterials(scene);
 console.log('people', crowd.count, 'coconuts', coconuts.total);
 
 const chase = new ChaseCam(camera);
@@ -413,13 +421,13 @@ function frame(now: number) {
       place: settings.rivals ? `P${place} / ${riders.length} · ${Math.max(0, (route.length - player.bike.s) / 1000).toFixed(2)} km to go` : undefined,
     });
   }
-  renderer.render(scene, camera);
+  renderer.info.reset(); post.render(scene, camera, now / 1000);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // test hooks for headless checks
-Object.assign(window, { __scene: scene, __renderInfo: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) });
+Object.assign(window, { __scene: scene, __renderInfo: () => post.info });
 Object.assign(window, {
   __state: { ready: true, length: route.length, shortcuts: world.shortcuts.map((c) => [Math.round(c.a), Math.round(c.b)]), kickers: world.kickers.length },
   __game: {
