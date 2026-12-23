@@ -43,6 +43,7 @@ export class Banter {
     const v = this.v.copy(r.model.root.position); v.y += up; v.project(cam); const ok = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${((v.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - v.y) * innerHeight / 2).toFixed(1)}px) translate(-50%,-100%)`; return ok;
   }
   update(dt: number, riders: Rider[], me: Rider, cam: THREE.Camera, fighting: boolean) {
+    this.load();
     for (let i = this.queue.length - 1; i >= 0; i--) if ((this.queue[i].t -= dt) <= 0) this.queue.splice(i, 1)[0].f();
     this.live = this.live.filter((l) => { l.t -= dt; if (l.t <= 0) { l.el.remove(); return false; } this.put(l.el, l.r, l.r.fight.fall > 0 ? 1.2 : 2.12, cam); l.el.style.opacity = String(Math.min(1, l.t * 4)); return true; });
     const near = fighting ? riders.filter((r) => r === me ? r.fight.guts < 0.97 : r.fight.fall <= 0 && r.finished === undefined && (r.bike.pos.distanceTo(me.bike.pos) < 9 || (r.fight.guts < 0.95 && r.bike.pos.distanceTo(me.bike.pos) < 16))).sort((a, b) => a.bike.pos.distanceToSquared(me.bike.pos) - b.bike.pos.distanceToSquared(me.bike.pos)) : [];
