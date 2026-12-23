@@ -2,30 +2,12 @@
 // Lines, weaves and switches across the lanes, a trail down the shortcut, and some over the far lane where the
 // traffic comes up. Only the player collects them.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { coatMaterial, painted } from '../models/sculpt';
+const glow = () => { const m = coatMaterial({ key: 'nut', grime: 0.1 }); m.emissive.set(0x24380a); return m; };
 import type { Route } from '../core/route';
 import type { Shortcut } from './track';
 
-function coconutGeometry(): THREE.BufferGeometry {
-  const paint = (g: THREE.BufferGeometry, c: number) => {
-    g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
-    const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c);
-    for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    if (!g.attributes.normal) g.computeVertexNormals();
-    return g;
-  };
-  const shell = new THREE.IcosahedronGeometry(0.3, 1).scale(1, 1.08, 1);
-  // shave the top flat, where the vendor's machete cut it open
-  const pos = shell.attributes.position;
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.22) pos.setY(i, 0.22);
-  shell.computeVertexNormals();
-  return mergeGeometries([
-    paint(shell, 0x6aa832),
-    paint(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 10).translate(0, 0.225, 0), 0xf3ecd2),            // white flesh at the cut
-    paint(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 6).rotateZ(0.3).translate(0.06, 0.42, 0), 0xff4f8b), // straw
-  ])!;
-}
+const coconutGeometry = () => painted('coconut.0', [[0x5f9a2c, 0.42], [0xf3ecd2, 0.6], [0xf0467f, 0.35]], (_x, y, _z, m, c) => { if (m === 0) c.multiplyScalar(0.75 + 0.45 * Math.min(1, y + 0.6)); });
 
 export class Coconuts {
   readonly mesh: THREE.InstancedMesh;
@@ -57,7 +39,7 @@ export class Coconuts {
       const p = c.route.pointAt(d); p.y += 1.0; this.pts.push(p);
     }
     this.total = this.pts.length;
-    this.mesh = new THREE.InstancedMesh(coconutGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1a2a08, flatShading: true }), this.total);
+    this.mesh = new THREE.InstancedMesh(coconutGeometry(), glow(), this.total);
     this.mesh.castShadow = true; this.mesh.frustumCulled = false;
     this.reset();
   }

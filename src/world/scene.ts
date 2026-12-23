@@ -7,6 +7,7 @@ import { buildRoadRibbon, buildSideRoads, buildRaceRoad, roadMaterial } from './
 import { buildSky, buildLights, aimSun, light, TIME } from './sky';
 import { art } from './art';
 import { upgradeMaterials } from './materials';
+import { updateLodSets } from './lodset';
 import { LanduseMap, LU, roadWidth } from './landuse';
 import { fbm } from './noise';
 import { buildVegetation } from './vegetation';
@@ -120,7 +121,7 @@ export function buildWorld(data: GameData, renderer: THREE.WebGLRenderer, opts: 
   return {
     scene, route, sun, landuse: lu, buildings: bld.info, props, landmarks: lms.placed, shortcuts, kickers, places: places.placed, placeFootprints: places.footprints,
     height: (x, z) => groundHeight(data, x, z) + kickerHeight(kickers, x, z),
-    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); },
+    update(dt, camera, focus) { TIME.value += dt; aimSun(sun, focus); veg.update(camera); updateLodSets(camera); },
   };
 }
 

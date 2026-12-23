@@ -11,3 +11,4 @@ shots/
 reference/raw/
 supabase/.temp/
 supabase/.branches/
+.sculpt/

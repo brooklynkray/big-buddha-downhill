@@ -5,6 +5,7 @@ import { loadArt, type TimeOfDay } from './world/art';
 import { chooseLight, LIGHTS } from './world/sky';
 import { upgradeMaterials } from './world/materials';
 import { Post } from './core/post';
+import { loadSculpt } from './models/sculpt';
 import { FlyCam } from './core/flycam';
 import { readControls, readNav, debugPads, type Controls } from './game/input';
 import { touch } from './game/touch';
@@ -51,7 +52,7 @@ function applyQuality() { renderer.setPixelRatio((settings.quality === 'high' ? 
 
 const loadedQuality = settings.quality;
 chooseLight(settings.time);
-const [data] = await Promise.all([loadGameData(), loadArt(settings.time)]);
+const [data] = await Promise.all([loadGameData(), loadArt(settings.time), loadSculpt()]);
 const world = buildWorld(data, renderer, { high: settings.quality === 'high' });
 const post = new Post(renderer, settings.quality === 'high' ? 4 : 0);
 const { scene, route } = world;
