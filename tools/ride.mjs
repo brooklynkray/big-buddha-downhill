@@ -5,7 +5,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 page.on('console', (m) => { if (/shortcuts|error/i.test(m.text())) console.log('console:', m.text()); });
-await page.goto('http://localhost:5173/?shot=1');
+await page.goto(`http://localhost:${process.env.PORT ?? 5173}/?shot=1`);
 await page.waitForFunction(() => window.__state?.ready, null, { timeout: 60000 });
 console.log('state', JSON.stringify(await page.evaluate(() => window.__state)));
 for (const [label, rivals, cuts] of [['solo road', false, false], ['solo shortcuts', false, true], ['vs rivals', true, false]]) {

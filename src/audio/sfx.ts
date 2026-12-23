@@ -3,7 +3,7 @@ export class Sfx {
   private wind: GainNode; private windF: BiquadFilterNode;
   private tyre: GainNode; private tyreF: BiquadFilterNode;
   private tickAcc = 0;
-  private cicada: GainNode;
+  private cicada: GainNode; private slide: GainNode; private slideF: BiquadFilterNode; private jet: GainNode; private jetF: BiquadFilterNode;
   readonly out: GainNode;
 
   constructor(readonly ctx: AudioContext, dest: AudioNode) {
@@ -20,6 +20,8 @@ export class Sfx {
     };
     [this.wind, this.windF] = mk('bandpass', 600);
     [this.tyre, this.tyreF] = mk('lowpass', 300);
+    [this.slide, this.slideF] = mk('bandpass', 950); this.slideF.Q.value = 5;
+    [this.jet, this.jetF] = mk('bandpass', 1500); this.jetF.Q.value = 0.7;
     // cicadas: white noise through a tight band near 5 kHz, pulsing like a real chorus
     const wbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const wd = wbuf.getChannelData(0); for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
@@ -35,8 +37,10 @@ export class Sfx {
   }
 
   /** jungle 0..1: cicadas loud on the wooded hill, fading out in town */
-  update(dt: number, speed: number, onGround: boolean, offRoad: number, pedalling: boolean, jungle = 1) {
+  update(dt: number, speed: number, onGround: boolean, offRoad: number, pedalling: boolean, jungle = 1, drift = 0, boost = 0) {
     const t = this.ctx.currentTime;
+    this.slide.gain.setTargetAtTime(drift && onGround ? 1.5 : 0, t, 0.05); this.slideF.frequency.setTargetAtTime(880 + Math.random() * 180 + speed * 9, t, 0.04);
+    this.jet.gain.setTargetAtTime(boost * 0.9, t, 0.06); this.jetF.frequency.setTargetAtTime(700 + boost * 2400, t, 0.15);
     this.cicada.gain.setTargetAtTime(0.09 * jungle, t, 0.8);
     const v = Math.min(1, speed / 25);
     this.wind.gain.setTargetAtTime(v * v * 0.5, t, 0.1);
@@ -62,6 +66,13 @@ export class Sfx {
     const g = this.ctx.createGain(); g.gain.setValueAtTime(Math.min(1, v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
     o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.3);
   }
+
+  private tone(f0: number, f1: number, at: number, len: number, vol: number, type: OscillatorType = 'triangle') { const t = this.ctx.currentTime + at, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + len + 0.02); }
+  /** a rising run of notes, higher the bigger the combo */
+  trick(mult: number) { const b = 392 * Math.pow(2, Math.min(7, mult - 1) / 12); [1, 1.25, 1.5, 2].forEach((k, i) => this.tone(b * k, b * k * 1.01, i * 0.055, 0.22, 0.2)); }
+  close() { this.tone(1500, 260, 0, 0.32, 0.16, 'sawtooth'); }
+  hop() { this.tone(150, 330, 0, 0.13, 0.35, 'sine'); }
+  beep(go: boolean) { this.tone(go ? 880 : 440, go ? 880 : 440, 0, go ? 0.6 : 0.22, 0.25, 'square'); }
 
   crash() { this.thump(1); for (let i = 0; i < 6; i++) this.click(this.ctx.currentTime + i * 0.03, 0.2); }
 

@@ -22,6 +22,7 @@ export class Traffic {
   private geos: Record<'car' | 'pickup' | 'tuk' | 'scooter', (() => THREE.BufferGeometry)[][]>;
   private spawnT = 0; private downT = 4; private cycleT = 8;
   onHorn?: (v: Vehicle) => void;
+  onNear?: (v: Vehicle, gap: number) => void; private side = new WeakMap<Vehicle, number>();
   impacts = 0; // hits harder than 3 m/s, for the headless tests
 
   constructor(private route: Route, private roadY = (s: number) => route.pointAt(s).y) {
@@ -112,6 +113,13 @@ export class Traffic {
       const gone = playerS - v.s > 90 || v.s < 120 || v.s > R.length - 4 || v.s - playerS > 600;
       if (gone) { v.rider?.dispose(); this.group.remove(v.obj); this.list.splice(i, 1); continue; }
       this.pose(v);
+      // a close shave: the player went past it fast with next to no gap
+      const o = v.obj.position, dx = player.pos.x - o.x, dz = player.pos.z - o.z, along = dx * v.heading.x + dz * v.heading.z, was = this.side.get(v);
+      if (was !== undefined && Math.sign(was) !== Math.sign(along) && Math.abs(along) < 6) {
+        const gap = Math.abs(dx * v.heading.z - dz * v.heading.x) - v.hw - 0.35, rel = Math.hypot(player.vel.x - v.heading.x * v.v, player.vel.z - v.heading.z * v.v);
+        if (gap > 0 && gap < 1.25 && rel > 9 && player.crashed <= 0) this.onNear?.(v, gap);
+      }
+      this.side.set(v, along);
     }
   }
 

@@ -1,7 +1,7 @@
 // On-screen buttons for phones and tablets. Each finger is tracked separately and can slide between buttons.
-export interface TouchState { left: boolean; right: boolean; pedal: boolean; brake: boolean; tuck: boolean; bump: boolean; pause: boolean; stick: boolean; stickX: number; stickY: number }
+export interface TouchState { left: boolean; right: boolean; pedal: boolean; brake: boolean; boost: boolean; bump: boolean; pause: boolean; stick: boolean; stickX: number; stickY: number }
 
-export const touch: TouchState = { left: false, right: false, pedal: false, brake: false, tuck: false, bump: false, pause: false, stick: false, stickX: 0, stickY: 0 };
+export const touch: TouchState = { left: false, right: false, pedal: false, brake: false, boost: false, bump: false, pause: false, stick: false, stickX: 0, stickY: 0 };
 let enabled = false;
 let releaseAll = () => {};
 
@@ -10,13 +10,14 @@ export const isTouchDevice = () =>
 
 export function touchEnabled() { return enabled; }
 
-type ButtonId = 'pedal' | 'brake' | 'bump' | 'pause' | 'stick';
+type ButtonId = 'pedal' | 'brake' | 'boost' | 'bump' | 'pause' | 'stick';
 const BUTTONS: { id: ButtonId; label: string; cls: string }[] = [
   // left thumb: an analog stick. Sideways steers, forward rides (pedals, then tucks when fast), back brakes
   { id: 'stick', label: '<b class="knob"></b>', cls: 'tb-stick' },
   { id: 'pedal', label: 'GO', cls: 'tb-pedal' },
   { id: 'brake', label: 'BRAKE', cls: 'tb-brake' },
-  { id: 'bump', label: 'BARGE', cls: 'tb-small tb-bump' },
+  { id: 'boost', label: 'BOOST', cls: 'tb-round tb-boost' },
+  { id: 'bump', label: 'JUMP<br>TRICK', cls: 'tb-round tb-bump' },
   { id: 'pause', label: '<i></i><i></i>', cls: 'tb-pause' },
 ];
 
@@ -27,7 +28,7 @@ export function setupTouch() {
   const pad = document.createElement('div');
   pad.id = 'touchpad';
   pad.innerHTML = BUTTONS.map((b) => `<div class="tb ${b.cls}" data-b="${b.id}">${b.label}</div>`).join('') +
-    `<div class="tb-rotate">Turn your device sideways to ride ↻</div>`;
+    `<div class="tb-rotate">Turn your device sideways to ride</div>`;
   document.body.appendChild(pad);
 
   const fingers = new Map<number, ButtonId | null>();
