@@ -1,12 +1,12 @@
 <h1 align="center">Big Buddha Downhill</h1>
 
-<p align="center"><b>5.8 km. 360 m of drop. Fifteen rivals, no manners, and traffic coming up the other side.</b></p>
+<p align="center"><b>5.8 km. 360 m of drop. A big pack of rivals, no manners, and traffic coming up the other side.</b></p>
 
 <p align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/"><img src="docs/title.jpg" alt="The title screen, with the Big Buddha above the jungle" width="100%"></a></p>
 
 <h3 align="center"><a href="https://brooklynkray.github.io/big-buddha-downhill/">▶ Play it now, free, in your browser</a></h3>
 
-<p align="center"><sub>Phone, tablet or computer · no sign-up ·
+<p align="center"><sub>Best on a PC, smooth on phones and tablets · no sign-up ·
   <a href="https://buymeacoffee.com/brooklynkrm">support the project ☕</a></sub></p>
 
 An arcade downhill mountain bike race down the real road from the **Big Buddha in Phuket, Thailand, to Chalong**, built from real map and elevation data.
@@ -14,7 +14,7 @@ An arcade downhill mountain bike race down the real road from the **Big Buddha i
 | Through the jungle | Chalong at sunset |
 |---|---|
 | ![Riders on the jungle road by the elephant camp](docs/jungle.jpg) | ![Riders passing the shops of Chalong at sunset](docs/town.jpg) |
-| **Fifteen rivals** | **Punch, kick and shout** |
+| **Up to 23 rivals** | **Punch, kick and shout** |
 | ![The pack heading into the jungle](docs/pack.jpg) | ![Riders swinging at each other on the road](docs/fight.jpg) |
 | **Boost** | **Pick your rider** |
 | ![Boosting down the hill past a trail of coconuts](docs/boost.jpg) | ![The rider picker, with a pink rider on a teal bike](docs/rider.jpg) |
@@ -22,7 +22,8 @@ An arcade downhill mountain bike race down the real road from the **Big Buddha i
 - **Ride it your way:** slide the bends, boost, jump, and pull tabletops, supermans and backflips for style points.
 - **Fight for your place:** punch and kick rivals off their bikes, shout at them, and watch out, because they do it back.
 - **Three times of day:** golden hour, midday sun and sunset.
-- **Six riders** to choose from, up to fifteen rivals to beat, and an online leaderboard.
+- **Six riders** to choose from, up to 23 rivals to beat, and an online leaderboard.
+- **Graphics for your machine:** Ultra on a PC with a graphics card, Smooth on phones and laptops, and a built in test that picks for you.
 - **A living road:** traffic, elephants, monks, joggers, soi dogs and 275 coconuts.
 
 > **What is real?** The road, the hills and the landmark positions all come from real map and elevation data. Most of the buildings and shops are stand-ins: the signs are placeholder Thai shop types, not the real businesses on the road. The plan is to make it properly local, so that people from Chalong ride it and recognise their own street. Ideas and photos are welcome (see [Help make it real](#help-make-it-real)).
@@ -48,12 +49,14 @@ Tips:
 - **Online leaderboard:** finish a full ride and post your time with a nickname (not your real name). Tap **Leaderboard** on the title menu to see the fastest riders.
 - Watch for **oncoming traffic** in the right-hand lane. Drivers slow down and hoot if you're in their way, but hitting one knocks you off.
 - Tap the screen once to start the sound; phones and browsers keep sound off until you touch the page. The title screen reminds you.
-- It starts on **High detail**. If it feels jerky on an older phone, switch **Graphics** to **Low detail**.
+- It starts on **Smooth**, which puts a steady picture first. On a newer phone, open **Graphics** and tap **Find my best level**, or try **Sharp**. On an old one, choose **Low**.
 - The first load downloads about 10 MB, so give it a few seconds on mobile data.
 
 ## How to play on a laptop or computer
 
 Open **https://brooklynkray.github.io/big-buddha-downhill/** in Chrome, Edge, Firefox, Brave or Safari, then press **Enter** on **Ride**.
+
+**Got a dedicated graphics card? Play on Ultra.** Open **Graphics** on the title menu and choose **Find my best level**: the game times your computer and picks for you. If it says your browser is using the built in graphics, then on Windows go to Settings, System, Display, Graphics, add your browser and choose High performance, and restart the browser. On Linux laptops with an NVIDIA card, `tools/play-ultra.sh` opens the game on the card.
 
 | Action | Keyboard | Controller |
 |---|---|---|
@@ -77,7 +80,7 @@ Tips:
 - **Banter** in the menu is cheeky by default. The adults only setting adds swearing, so leave it off if children are playing.
 - Look for the wooden **SHORTCUT** sign at the big hairpin about 850 m down, and hit the wooden kickers for air. Land straight for a speed boost.
 - Click or press any key on the title screen to turn the sound on (browsers block sound until you do). **N** changes track, **M** mutes.
-- If it stutters, choose **Graphics: Low detail** in the menu.
+- If it stutters, open **Graphics** and choose **Find my best level**, or go down a level yourself.
 
 ## What's new
 

@@ -24,14 +24,17 @@ export const detail: Detail & { ease: number } = { ...high, ease: 1 };
 export const choices = (touch: boolean): Level[] => (touch ? ['smooth', 'sharp', 'low'] : ['ultra', 'high', 'smooth', 'low']);
 export const HINT: Record<Level, string> = { ultra: 'Ultra', high: 'High', smooth: 'Smooth', sharp: 'Sharp (new phones)', low: 'Low (old devices)' };
 
+/** The name of the graphics chip the browser is using, as far as it will say. */
+export function chipName(gl: WebGLRenderingContext | WebGL2RenderingContext): string { try { const x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return ''; } }
+const CARD = /RTX|GTX (?:9[78]|1[06])|Radeon (?:\(TM\) )?RX|\bRX \d{3,4}|Arc\b.*[AB]\d{3}|Apple M\d/i, BUILT_IN = /Intel|UHD|Iris|Radeon(?: \(TM\))? (?:Graphics|Vega|\d{3}M)|Mali|Adreno|SwiftShader|llvmpipe/i;
+export const builtIn = (chip: string) => !CARD.test(chip) && BUILT_IN.test(chip);
 /** First visit: phones and tablets start on Smooth, a PC with a proper graphics card on Ultra, laptops drawing on the processor's own graphics on Smooth, anything unknown on High. */
-export function firstChoice(touch: boolean): Level {
-  if (touch) return 'smooth';
-  try {
-    const g = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }), x = g?.getExtension('WEBGL_debug_renderer_info'), name = g ? String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext();
-    return /RTX|GTX (?:9[78]|1[06])|Radeon (?:\(TM\) )?RX|\bRX \d{3,4}|Arc\b.*[AB]\d{3}|Apple M\d/i.test(name) ? 'ultra' : /Intel|UHD|Iris|Radeon(?: \(TM\))? (?:Graphics|Vega|\d{3}M)|Mali|Adreno|SwiftShader|llvmpipe/i.test(name) ? 'smooth' : 'high';
-  } catch { return 'high'; }
-}
+export const firstChoice = (touch: boolean, chip: string): Level => (touch ? 'smooth' : CARD.test(chip) ? 'ultra' : BUILT_IN.test(chip) ? 'smooth' : 'high');
+export const ABOUT: Record<Level, string> = {
+  ultra: 'For a PC with its own graphics card. 23 rivals, the thickest jungle, soft shading and the longest views.', high: 'For most gaming PCs. 15 rivals and full detail.',
+  smooth: 'Puts a steady 60 frames a second first. Best for phones, tablets and everyday laptops.', sharp: 'For newer phones and tablets. A finer picture and thicker jungle.', low: 'For old devices that struggle with everything else.',
+};
+
 export function start(level: Level) {
   Object.assign(detail, LEVELS[level], { ease: 1 });
   // for measuring: ?set=density:1,ao:0 changes single settings

@@ -4,6 +4,26 @@ Every published version of Big Buddha Downhill, newest first. The version number
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered V1, V2, V3 and so on, one step per publish.
 
+## V11 (23 December 2026)
+
+Best on a PC, smooth on your phone.
+
+### Added
+- **Ultra graphics** for computers with their own graphics card: 23 rivals (eight new faces, including Turbo, Gaz and Bex), a much thicker jungle, longer views, soft shading where things meet the ground, and a crisper picture.
+- **Smooth graphics** for phones, tablets and everyday laptops: a steady frame rate comes first.
+- **Find my best level.** Open Graphics on the title menu and the game times your own device, then picks the level that suits it. It also tells you if your browser is ignoring your graphics card, and how to change that on Windows.
+- Each device starts on a sensible level by itself: Ultra with a graphics card, Smooth without one. Newer phones can choose Sharp.
+
+### Changed
+- **Far less work for every frame**, on every device: distant hills, riders and scenery cost a fraction of what they did, and nothing you cannot see is drawn.
+- When a device falls behind, the game now works out why and turns down the right thing, instead of only blurring the picture.
+- Riders right in front of the camera turn see through, so a rival behind you no longer blocks your view.
+- Distant tree trunks have real bark.
+
+### Fixed
+- The game rebuilt its whole picture area on every frame, which cost phones dearly.
+- Changing the graphics or the light could run a nearly full graphics card out of memory.
+
 ## V10 (23 December 2026)
 
 The street fight: a much bigger pack, and you can knock them off.

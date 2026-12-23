@@ -16,6 +16,14 @@ Living handover file. A new session should read this first, then `git log --onel
 - Screenshot: `node tools/shot.mjs "http://localhost:5173/?<params>" shots/x.png 4000` (headless Chromium, real GPU).
 - Reference photos: `python3 -I tools/commons.py <outdir> "cat:<Category>"` (Commons is rate limited; it waits 2 s per file).
 
+## Graphics levels (V11)
+- One table, `src/core/detail.ts`: ultra, high, smooth, sharp, low. Never test for a level elsewhere; add a column. `?q=<level>` forces one, `?set=density:1,ao:0` overrides single settings for measuring.
+- PCs offer ultra/high/smooth/low, touch offers smooth/sharp/low. First visit goes by the chip name; "Find my best level" (`trial` in main.ts) builds and times each level, best first, reloading between them.
+- `adapt` in main.ts protects 60 frames a second: busy processor lowers `detail.ease` (distances), busy graphics chip lowers `sharp` (pixels), and a cut that does not help is undone.
+- `settle.ts` freezes everything still. Anything that moves must be added to the scene after `buildWorld`.
+- Measure with `tools/smooth.mjs phone|ipad|pc <level> <metres>` (real time ride, `SLOW=2` is about a recent phone, `GPU=nvidia`), `tools/calls.mjs`, `tools/profile.mjs`, `tools/ablate.mjs`, `tools/besttest.mjs <out>`.
+- None of this has been timed on a real phone, only on pretend ones.
+
 ## Decisions made
 | Decision | Choice | Why |
 |---|---|---|

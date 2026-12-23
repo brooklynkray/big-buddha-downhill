@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadGameData, groundHeight } from './core/data';
 import { buildWorld } from './world/scene';
 import { loadArt, type TimeOfDay } from './world/art';
-import { choices, detail, firstChoice, HINT, LEVELS, start, type Level } from './core/detail';
+import { ABOUT, builtIn, chipName, choices, detail, firstChoice, HINT, LEVELS, start, type Level } from './core/detail';
 import { chooseLight, LIGHTS, TOUCH } from './world/sky';
 import { upgradeMaterials } from './world/materials';
 import { Post } from './core/post';
@@ -34,7 +34,12 @@ import { leaderboardOn, submitScore, fetchBoard, getName, setName, cleanName, na
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = (() => {
+  try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+  catch (e) { // the browser says no: 3D is switched off, or the graphics card has only just run out of room
+    document.getElementById('load-tip')!.innerHTML = 'Your browser could not start 3D graphics. Close other games or heavy apps, then refresh this page.<br>Still stuck? Turn on hardware acceleration in your browser settings.'; throw e;
+  }
+})(), CHIP = chipName(renderer.getContext());
 renderer.toneMapping = THREE.NoToneMapping; // the finishing pass does the film look
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -44,8 +49,9 @@ renderer.info.autoReset = false;
 const settings = {
   quality: ((): Level => {
     const asked = params.get('q') as Level | null; if (asked && asked in LEVELS) return asked;
+    const t = JSON.parse(sessionStorage.getItem('bbd-trial') ?? 'null') as { now: Level } | null; if (t && choices(TOUCH).includes(t.now)) return t.now;
     const kept = localStorage.getItem('bbd-detail') as Level | null; if (kept && choices(TOUCH).includes(kept)) return kept;
-    return localStorage.getItem('bbd-quality') === 'low' ? 'low' : firstChoice(TOUCH);
+    return localStorage.getItem('bbd-quality') === 'low' ? 'low' : firstChoice(TOUCH, CHIP);
   })(),
   rivals: localStorage.getItem('bbd-rivals') !== '0',
   time: ((params.get('time') ?? localStorage.getItem('bbd-time')) || 'golden') as TimeOfDay,
@@ -67,11 +73,35 @@ let sharp = 1;
 const full = () => Math.min(detail.ratio, Math.max(devicePixelRatio, detail.over), Math.sqrt((detail.pixels * 1e6) / (innerWidth * innerHeight)));
 function applyQuality() { const most = full(); renderer.setPixelRatio(Math.max(Math.min(detail.ratioMin, most), most * sharp)); }
 
+/** Hand the graphics memory back first, so the old copy of the game is not still holding it while the new one loads. */
+let leaving = false; function reload() { leaving = true; try { renderer.forceContextLoss(); } catch { /* already gone */ } setTimeout(() => location.reload(), 150); }
 // if a device runs out of graphics memory the picture would just go white: come back in Low detail and say so
 canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault(); const again = sessionStorage.getItem('bbd-lost') === '1'; sessionStorage.setItem('bbd-lost', '1'); if (!again) { localStorage.setItem('bbd-detail', settings.quality === 'ultra' ? 'high' : settings.quality === 'sharp' ? 'smooth' : 'low'); if (settings.quality === 'ultra' || settings.quality === 'sharp') sessionStorage.removeItem('bbd-lost'); setTimeout(() => location.reload(), 400); return; }
+  e.preventDefault(); if (leaving) return; if (sessionStorage.getItem('bbd-trial')) { trial.next(Infinity); return; } const again = sessionStorage.getItem('bbd-lost') === '1'; sessionStorage.setItem('bbd-lost', '1'); if (!again) { localStorage.setItem('bbd-detail', settings.quality === 'ultra' ? 'high' : settings.quality === 'sharp' ? 'smooth' : 'low'); if (settings.quality === 'ultra' || settings.quality === 'sharp') sessionStorage.removeItem('bbd-lost'); setTimeout(() => reload(), 400); return; }
   const l = document.getElementById('load')!; l.classList.remove('done'); document.getElementById('load-tip')!.textContent = 'This device ran out of graphics memory. Close some other tabs or apps, then reload.';
 });
+
+// ---- "Find my best level": builds each level in turn, best first, and times real frames until one is comfortable
+const trial = {
+  begin() { sessionStorage.setItem('bbd-trial', JSON.stringify({ now: choices(TOUCH)[TOUCH ? 1 : 0] })); reload(); },
+  /** Keep this level if it was quick enough, otherwise try the next one down. */
+  next(ms: number): string {
+    const order: Level[] = TOUCH ? ['sharp', 'smooth', 'low'] : ['ultra', 'high', 'smooth', 'low'], i = order.indexOf(settings.quality), end = i === order.length - 1;
+    if (ms <= 21 || end) { sessionStorage.removeItem('bbd-trial'); localStorage.setItem('bbd-detail', settings.quality); sessionStorage.setItem('bbd-tested', `Tested: ${LEVELS[settings.quality].label} is the best fit for this device.`); setTimeout(reload, 200); return 'again'; } // 21, because here the two halves of a frame wait for each other and in the game they overlap
+    sessionStorage.setItem('bbd-trial', JSON.stringify({ now: order[Math.min(order.length - 1, i + (ms > 60 && ms < 1e6 ? 2 : 1))] })); setTimeout(() => reload(), 200); return 'again';
+  },
+  async run(): Promise<string | null> {
+    const done = sessionStorage.getItem('bbd-tested'); if (done) { sessionStorage.removeItem('bbd-tested'); return done; } if (!sessionStorage.getItem('bbd-trial')) return null;
+    document.getElementById('load-tip')!.textContent = `Testing ${LEVELS[settings.quality].label} graphics`;
+    renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = 62; camera.updateProjectionMatrix(); applyQuality();
+    const gl = renderer.getContext(), px = new Uint8Array(4), took: number[] = [];
+    // two heavy corners of the jungle; asking for one finished pixel makes the graphics chip complete each frame before the clock stops
+    for (const s of [1700, 3100]) { const p = route.pointAt(s), a = route.pointAt(s + 30); riders.forEach((r, i) => { placeAt(r, s + 4 + i * 1.6, (i % 3) - 1); updateModel(r, 1 / 60, undefined, world.top); r.model.root.visible = true; }); camera.position.set(p.x, p.y + 2.2, p.z); camera.lookAt(a.x, a.y + 1, a.z); camera.updateMatrixWorld();
+      for (let i = 0; i < 32; i++) { await new Promise((ok) => requestAnimationFrame(ok)); const t = performance.now(); world.update(1 / 60, camera, p); post.render(scene, camera, i / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 9) took.push(performance.now() - t); } }
+    took.sort((a, b) => a - b); const ms = took[Math.floor(took.length * 0.6)]; console.log(`graphics test ${settings.quality} ${ms.toFixed(1)} ms`);
+    return this.next(ms);
+  },
+};
 
 // ---- riders to choose from
 const KITS: { name: string; hair: boolean; c: RiderColours }[] = [
@@ -238,11 +268,21 @@ function titleMenu() {
     { label: 'Light', value: () => LIGHT_NAMES[settings.time], left: () => cycleTime(-1), right: () => cycleTime(1) },
     { label: 'Music', value: () => (settings.music ? TRACKS[settings.track] : 'Off'), left: () => cycleMusic(-1), right: () => cycleMusic(1) },
     { label: 'Banter', value: () => (settings.adult ? 'Adults only (swearing)' : 'Cheeky'), left: () => { settings.adult = !settings.adult; saveSettings(); }, right: () => { settings.adult = !settings.adult; saveSettings(); } },
-    { label: 'Graphics', value: () => HINT[settings.quality], left: () => toggleQuality(-1), right: () => toggleQuality(1) },
+    { label: 'Graphics', value: () => HINT[settings.quality], left: () => toggleQuality(-1), right: () => toggleQuality(1), ok: () => graphicsScreen() },
     ...(leaderboardOn() ? [{ label: 'Leaderboard', ok: () => leaderboardScreen(boardMode(), () => titleMenu()) }] : []),
     { label: 'Controls', ok: () => controlsScreen() },
     { label: 'Credits', ok: () => creditsScreen() },
   ], `${audio && audio.ctx.state === 'running' ? '' : '<div id="sound-hint" class="ov-sound">🔊 Tap or press any key for sound</div>'}<div class="ov-credit">Map data © OpenStreetMap contributors (ODbL) · Elevation: Copernicus WorldDEM-30</div>`);
+}
+/** Pick a level by hand, or let the game try them and settle on the best one this device can hold. */
+function graphicsScreen(found = '') {
+  const tell = () => `<div class="ov-note" id="gfx-note">${found ? `<b>${found}</b><br>` : ''}${ABOUT[settings.quality]}${!TOUCH && builtIn(CHIP) ? '<br><br><b>Got a dedicated graphics card?</b> Your browser is using the built in one at the moment. On Windows: Settings, System, Display, Graphics, add your browser and choose High performance. Restart the browser, then pick Ultra.' : !TOUCH && settings.quality !== 'ultra' ? '<br>Got a dedicated graphics card? Go for Ultra.' : ''}</div>`;
+  const turn = (d: number) => { found = ''; toggleQuality(d); overlay.setExtra(tell()); };
+  overlay.show('GRAPHICS', '', [
+    { label: 'Level', value: () => HINT[settings.quality], left: () => turn(-1), right: () => turn(1) },
+    { label: 'Find my best level', ok: () => { clearTimeout(swap); trial.begin(); } },
+    { label: 'Back', ok: () => titleMenu() },
+  ], tell());
 }
 function creditsScreen() {
   overlay.show('CREDITS', '', [{ label: 'Back', ok: () => titleMenu() }], `<div class="ov-sub" style="line-height:1.6;font-size:16px">
@@ -256,7 +296,7 @@ function creditsScreen() {
 }
 const LIGHT_NAMES: Record<TimeOfDay, string> = { golden: 'Golden hour', day: 'Midday sun', sunset: 'Sunset' }; let swap = 0;
 /** The light and the detail level are baked in as the world is built, so a change quietly loads it again. */
-function rebuild() { clearTimeout(swap); if (settings.time === loadedTime && settings.quality === loadedQuality) return; swap = window.setTimeout(() => { if (phase !== 'menu') return; load.classList.remove('done'); progress(0); setTimeout(() => location.reload(), 500); }, 900); }
+function rebuild() { clearTimeout(swap); if (settings.time === loadedTime && settings.quality === loadedQuality) return; swap = window.setTimeout(() => { if (phase !== 'menu') return; load.classList.remove('done'); progress(0); setTimeout(() => reload(), 500); }, 900); }
 function cycleTime(d: number) { const l = Object.keys(LIGHT_NAMES) as TimeOfDay[]; settings.time = l[(l.indexOf(settings.time) + d + l.length) % l.length]; saveSettings(); rebuild(); }
 function cycleKit(d: number) { settings.kit = (settings.kit + d + KITS.length) % KITS.length; saveSettings(); dress(); kitShow = 6; }
 let kitShow = 0;
@@ -506,6 +546,7 @@ function adapt(dt: number, work: number) {
 
 let seenW = 0, seenH = 0;
 function frame(now: number) {
+  if (leaving) return;
   const began = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   // only when it really changes: setting the size, even to the same one, makes the browser throw the picture away and start again
@@ -590,7 +631,9 @@ function frame(now: number) {
   const work = performance.now() - began; adapt(dt, work); if (AUTO && phase === 'race') frames.push([now, work, post.info.tris]);
   requestAnimationFrame(frame);
 }
-renderer.compile(scene, camera); progress(1); requestAnimationFrame((t) => { last = t; frame(t); setTimeout(() => load.classList.add('done'), 120); });
+renderer.compile(scene, camera); progress(1);
+const trying = await trial.run();
+if (trying !== 'again') requestAnimationFrame((t) => { last = t; frame(t); if (trying) graphicsScreen(trying); setTimeout(() => load.classList.add('done'), 120); });
 
 // test hooks for headless checks
 Object.assign(window, { __gl: renderer, __scene: scene, __renderInfo: () => post.info });
