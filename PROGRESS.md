@@ -93,3 +93,4 @@ Living handover file. A new session should read this first, then `git log --onel
 - **Pack:** `PACK` in main.ts, `?pack=n` to override. Riders further than 32 m drop small parts and most shadows; riders out of view are not drawn.
 - `solids` in landmarks.ts: stalls, parked cars, café and arch are obstacles.
 
+- Making voices: `tools/shouts/` (`lines.py` the words, `ref.py` the four voice samples, `gen.py` speaks them, slow on a processor at about 20 s a line, `join.py <raw> public/audio` trims and joins). Keep the words in step with `banter.ts`.
